@@ -1,6 +1,6 @@
 ---
 name: repo-map
-description: Build an interactive study map of a code repository so a junior developer understands what each file and function does and how they connect. Works for any language or stack (Python, Node/TypeScript, Next.js, Go, ...). Use when the user asks to map, visualize, explain, document or "help me understand" a repo or codebase, asks how the project works end to end, or asks to update an existing repo map after new commits (.repo-map/ exists). Output is a self-contained local page at .repo-map/index.html with traced flows, file:line references, a glossary, exercises and a quiz.
+description: Build an interactive study map of a code repository so a junior developer understands what each file and function does and how they connect. Works for any language or stack (Python, Node/TypeScript, Next.js, Go, ...). Use when the user asks to map, visualize, explain, document or "help me understand" a repo or codebase, asks how the project works end to end, or asks to update an existing repo map after new commits (.repo-map/ exists). Also explains a change in progress ("explain my changes", "what is in my PR", "what changed in this branch", "what did the agent just change"): what is changing, how it connects to the rest, what it could affect, and what to double-check. Output is a self-contained local page at .repo-map/index.html with traced flows, file:line references, a glossary, exercises and a quiz.
 ---
 
 # repo-map
@@ -52,8 +52,10 @@ Write the map's prose in the language the user is talking to you in. Keep code i
 
 ## Mode
 
-- `.repo-map/map.json` does not exist → **full map** (steps 1–6). A leftover `survey.json` alone is just overwritten.
-- It exists and the user asks to update/refresh → **update mode** (see below).
+- **Nothing but the skill name** (`/repo-map` with no request, or "use repo-map") and no clear intent: **ask one question before doing anything**, with the choices below. Use your question tool if you have one, otherwise ask in one short chat message. Make it fit what you can see: run `git status --short` first, and if there are uncommitted changes or the branch is not `main`/`master`, say so ("you have 4 uncommitted files on `staging`") and offer the change explanation first. Choices: (1) explain my current changes, (2) map the whole repo, (3) update the existing map (only when `.repo-map/map.json` exists). Then follow the mode they pick. If the request already names what they want, do not ask.
+- The user asks to understand **their current work**: "explain my changes", "what is in my PR / branch", "what did the agent just change", "before I commit", "since main" → **explain my changes** (see below). It does not need a map.
+- Otherwise `.repo-map/map.json` does not exist → **full map** (steps 1–6). A leftover `survey.json` alone is just overwritten.
+- It exists and the user asks to update/refresh the map → **update mode** (see below).
 
 ## Full map
 
@@ -146,6 +148,37 @@ Then:
 4. Update only what changed: files, functions, contracts, layers, flows, glossary (new technologies), unknowns. Add 2–4 exercises and quiz questions about the new code; keep totals at most 10 exercises and 12 questions by replacing the weakest old ones.
 5. Fill `changes` (schema in map-schema.md): one entry per meaningful change with its commits, what it adds, why, and refs. Skip empty commits and merge commits.
 6. Set `meta.commit` to HEAD, `meta.previous_commit` to the old one and `meta.built_with` to what this run used. Render and show as above.
+
+## Explain my changes
+
+For a change in progress: a PR, a branch, or edits an agent just made (committed or not). The reader wants to know what is changing, how it connects to the rest, what it could affect and what to double-check. It works alone: no full map needed. Never change the repo.
+
+1. **Say what you will compare, then run the script.** Run `changes.py` (the real path, like the commands above):
+
+```bash
+uv run --no-project --python 3.12 python <skill-dir>/scripts/changes.py <repo-root>
+```
+
+   - It prints, first, **what was compared** (`range.line`). Show that line to the user in chat. The base is chosen automatically: the closest of `main`, `master`, `staging`, `develop` that is not the current branch; on `main`/`master`, or when none exists, only uncommitted work is compared. The user can correct it: add `--base <branch-or-commit>` ("since main", "since abc123"), or `--only-uncommitted` ("only what I have not committed").
+   - Uncommitted and untracked files are always included and kept apart (`block`: `committed`, `uncommitted`, `both`). Merge commits and empty commits (e.g. `chore: open #12`) are skipped.
+   - Exit code 4 means nothing to compare (for example `staging` was just merged): tell the user, and ask for a base. Never invent one. If the user says the branch was squash-merged, an explicit `--base` is needed.
+2. **Read the facts, then the code.** Query slices of `.repo-map/change-survey.json`, never the whole file:
+
+```bash
+uv run --no-project --python 3.12 python <skill-dir>/scripts/changes.py <repo-root> --query summary    # range, files, how many leads
+uv run --no-project --python 3.12 python <skill-dir>/scripts/changes.py <repo-root> --query defs <path>   # which functions each file's edits touched
+uv run --no-project --python 3.12 python <skill-dir>/scripts/changes.py <repo-root> --query impact     # who depends on it, routes/actions + auth, tables, dependencies, tests
+uv run --no-project --python 3.12 python <skill-dir>/scripts/changes.py <repo-root> --query leads      # things worth checking (to confirm, not to copy)
+```
+
+   Read every changed file's diff (`git diff <merge-base>` for committed work, `git diff HEAD` for uncommitted; for an untracked file, the file) and the code around it. Read the callers and callees of changed functions that matter. Large changes (the survey says so): group files by purpose and read the central ones in full.
+3. **Write `.repo-map/change.json`** (schema: `<skill-dir>/references/change-schema.md`; style: the model change in `<skill-dir>/references/writing-guide.md`). Same honesty rules as a full map: refs checked, `guess` for what you inferred (the *why* of a change is a guess unless a commit message, a PR text or the user says it), no secrets.
+   - **Leads are not proof.** Put one in `double_check` only after you confirmed it in the code, and say what you saw. Drop the ones that are fine (a login callback with no guard is public on purpose). Never write a verdict ("this is a bug"): write what you saw and the question to settle.
+   - `summary.why`: use the commit messages, and the PR or issue text if the user pasted it. Do not call the network.
+   - Refs point at the working tree. Removed code has no line: describe it in text and set `removed: true`.
+4. **Render and show:** `render.py <repo-root> --change` writes `.repo-map/change.html`. Fix errors; read the warnings (a changed file no item mentions, a lead nobody addressed). Open it like a full map, offer once to add `.repo-map/` to `.gitignore` if it is missing, delete `change-survey.json` afterwards, and close with 5 lines in chat: what was compared, what the change does, what it touches, the top 1–3 things to double-check, and anything you could not confirm.
+
+When the user runs this again later (more work, the same PR), run it again: the page always shows the whole change as it stands now.
 
 ## Explaining as you go
 
