@@ -1,0 +1,244 @@
+#!/usr/bin/env python3
+"""Validate <repo>/.repo-map/map.json and render it into .repo-map/index.html.
+
+Standard library only. Usage:
+    python3 render.py <repo-root> [--map PATH] [--out PATH]
+
+Exit 0: page written. Exit 1: problems found (listed); nothing is written.
+Every ref ("path", "path:line", "path:start-end") must point at a real file and
+real lines. The same check runs on file:line mentions inside prose.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import linecache
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+TEMPLATE = Path(__file__).resolve().parent.parent / "assets" / "template.html"
+REF_RE = re.compile(r"^(?P<path>[^:]+?)(?::(?P<start>\d+)(?:-(?P<end>\d+))?)?$")
+# file:line inside prose; only known source/doc extensions, so "api.example.com:443" is not a ref
+REF_EXTS = (
+    "py|pyi|ipynb|ts|tsx|mts|cts|js|jsx|mjs|cjs|go|rs|java|kt|kts|rb|php|cs|swift|c|h|cc|cpp|hpp|scala|ex|exs|"
+    "dart|lua|sh|bash|zsh|sql|prisma|graphql|gql|proto|vue|svelte|astro|html|css|scss|md|mdx|yaml|yml|toml|json|"
+    "txt|cfg|ini|env\\.example|lock"
+)
+PROSE_REF_RE = re.compile(rf"(?<![\w/.:@-])((?:[\w.-]+/)*[\w.-]+\.(?:{REF_EXTS})):(\d+)(?:-(\d+))?\b")
+REQUIRED = {
+    "meta": dict, "overview": dict, "files": list, "flows": list, "glossary": list,
+    "reading_order": list, "exercises": list, "quiz": list,
+}
+
+
+class Checker:
+    def __init__(self, root: Path):
+        self.root = root
+        self.errors: list[str] = []
+        self.warnings: list[str] = []
+        self._lines: dict[str, int | None] = {}
+        self._all: list[str] | None = None
+        self.refs_checked = 0
+
+    def same_name(self, name: str) -> list[str]:
+        """Repo files with this file name, to suggest the full path for a bare `name.ext:line`."""
+        if self._all is None:
+            try:
+                out = subprocess.run(["git", "ls-files", "--cached", "--others", "--exclude-standard"], cwd=self.root,
+                                     capture_output=True, text=True, check=True).stdout
+                self._all = out.splitlines()
+            except (subprocess.CalledProcessError, FileNotFoundError):
+                self._all = [p.relative_to(self.root).as_posix() for p in self.root.rglob(name)]
+        return [p for p in self._all if p.rsplit("/", 1)[-1] == name]
+
+    def line_count(self, rel: str) -> int | None:
+        if rel not in self._lines:
+            p = (self.root / rel).resolve()
+            if not p.is_relative_to(self.root) or not p.is_file():
+                self._lines[rel] = None
+            else:
+                with p.open("rb") as fh:
+                    self._lines[rel] = sum(1 for _ in fh)
+        return self._lines[rel]
+
+    def check_ref(self, ref: str, where: str) -> None:
+        self.refs_checked += 1
+        if not isinstance(ref, str):
+            self.errors.append(f"{where}: ref must be a string, got {ref!r}")
+            return
+        m = REF_RE.match(ref.strip())
+        if not m:
+            self.errors.append(f"{where}: unreadable ref {ref!r}")
+            return
+        path, start, end = m["path"], m["start"], m["end"]
+        n = self.line_count(path)
+        if n is None:
+            hint = ""
+            if "/" not in path:
+                same = self.same_name(path)
+                hint = (f" (did you mean {same[0]}? refs need the path from the repo root)" if len(same) == 1 else
+                        f" ({len(same)} files have this name: write the full path from the repo root)" if same else "")
+            self.errors.append(f"{where}: file not found: {path}{hint}")
+            return
+        if start:
+            s, e = int(start), int(end or start)
+            if s < 1 or e > n or e < s:
+                self.errors.append(f"{where}: {ref} is outside the file ({path} has {n} lines)")
+
+    def check_anchor(self, name: str, ref: str, where: str) -> None:
+        """A named thing's ref must land on (or just above) a line that mentions the name.
+        Catches refs that drifted after the code moved."""
+        m = REF_RE.match(ref.strip()) if isinstance(ref, str) else None
+        if not m or not m["start"] or self.line_count(m["path"]) is None:
+            return
+        # any identifier in the name may anchor it ("websiteRouter.post", "GET /api/websites", "Foo (bar)")
+        tokens = [t for t in re.findall(r"[A-Za-z_$][\w$]*", name) if len(t) > 1]
+        if not tokens:
+            return
+        token = "|".join(re.escape(t) for t in tokens)
+        start = int(m["start"])
+        window = [linecache.getline(str(self.root / m["path"]), i) for i in range(start, start + 4)]
+        if not any(re.search(rf"(?<![\w$])({token})(?![\w$])", l, re.I) for l in window):
+            self.errors.append(f"{where}: {ref} does not mention {name!r} (line drifted? use survey --query file)")
+
+    def walk(self, node, where: str) -> None:
+        if isinstance(node, dict):
+            if isinstance(node.get("name"), str) and node.get("ref"):
+                self.check_anchor(node["name"], node["ref"], f"{where}.ref")
+            for k, v in node.items():
+                here = f"{where}.{k}"
+                if k == "ref" and v:
+                    self.check_ref(v, here)
+                elif k == "refs":
+                    if not isinstance(v, list):
+                        self.errors.append(f"{here}: refs must be a list")
+                    else:
+                        for i, r in enumerate(v):
+                            self.check_ref(r, f"{here}[{i}]")
+                elif k in ("path", "uses", "used_by") and where.startswith("$.files"):
+                    for p in v if isinstance(v, list) else [v]:
+                        if self.line_count(p) is None:
+                            self.errors.append(f"{here}: file not found: {p}")
+                elif k in ("commit", "previous_commit", "commits", "generated"):
+                    continue
+                else:
+                    self.walk(v, here)
+        elif isinstance(node, list):
+            for i, v in enumerate(node):
+                self.walk(v, f"{where}[{i}]")
+        elif isinstance(node, str):
+            for m in PROSE_REF_RE.finditer(node):
+                self.check_ref(m.group(0), f"{where} (in text)")
+
+
+def structural(data: dict, chk: Checker) -> None:
+    for key, typ in REQUIRED.items():
+        if not isinstance(data.get(key), typ) or not data.get(key):
+            chk.errors.append(f"$.{key}: required ({typ.__name__}, non-empty)")
+    meta = data.get("meta") or {}
+    for k in ("title", "one_liner", "commit"):
+        if not meta.get(k):
+            chk.errors.append(f"$.meta.{k}: required")
+    if not (data.get("overview") or {}).get("what_it_does"):
+        chk.errors.append("$.overview.what_it_does: required")
+    layer_ids = {l.get("id") for l in data.get("layers") or []}
+    for i, f in enumerate(data.get("files") or []):
+        if not f.get("path") or not f.get("job"):
+            chk.errors.append(f"$.files[{i}]: needs path and job")
+        if layer_ids and f.get("layer") not in layer_ids:
+            chk.warnings.append(f"$.files[{i}] ({f.get('path')}): layer {f.get('layer')!r} is not in $.layers")
+    for i, fl in enumerate(data.get("flows") or []):
+        if not fl.get("title") or not fl.get("stops"):
+            chk.errors.append(f"$.flows[{i}]: needs title and stops")
+        for j, st in enumerate(fl.get("stops") or []):
+            if not st.get("title") or not st.get("what"):
+                chk.errors.append(f"$.flows[{i}].stops[{j}]: needs title and what")
+            what = st.get("what")
+            n_facts = len(what) if isinstance(what, list) else len(re.findall(r"[.!?](?:\s|$)", what or "")) or 1
+            thin = []
+            if n_facts < 2:
+                thin.append("fewer than 2 bullets in what")
+            if not (st.get("in") or st.get("out")):
+                thin.append("no in/out for the stop")
+            if not st.get("functions"):
+                thin.append("no functions")
+            if not st.get("on_fail"):
+                thin.append("no on_fail")
+            for b in what if isinstance(what, list) else []:
+                text = b.get("text", "") if isinstance(b, dict) else str(b)
+                if len(text.split()) > 40:
+                    chk.warnings.append(f"$.flows[{i}].stops[{j}] ({st.get('title')}): long bullet ({len(text.split())} words): split it")
+            if thin:
+                chk.warnings.append(f"$.flows[{i}].stops[{j}] ({st.get('title')}): thin stop: {', '.join(thin)}")
+            if not st.get("refs") and not any(fn.get("ref") for fn in st.get("functions") or []):
+                chk.errors.append(f"$.flows[{i}].stops[{j}] ({st.get('title')}): no ref; every stop must point at code")
+    for i, o in enumerate(data.get("other_flows") or []):
+        if not o.get("title") or not o.get("ref"):
+            chk.errors.append(f"$.other_flows[{i}]: needs title and ref (where the flow starts)")
+    for i, q in enumerate(data.get("quiz") or []):
+        opts = q.get("options") or []
+        if not q.get("q") or len(opts) < 2:
+            chk.errors.append(f"$.quiz[{i}]: needs q and at least 2 options")
+        if not isinstance(q.get("answer"), int) or not 0 <= q["answer"] < len(opts):
+            chk.errors.append(f"$.quiz[{i}]: answer must be an index into options")
+    for i, g in enumerate(data.get("glossary") or []):
+        if not g.get("term") or not g.get("why_here"):
+            chk.warnings.append(f"$.glossary[{i}] ({g.get('term')}): missing term or why_here")
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("root", nargs="?", default=".")
+    ap.add_argument("--map")
+    ap.add_argument("--out")
+    ns = ap.parse_args()
+    root = Path(ns.root).resolve()
+    map_path = Path(ns.map) if ns.map else root / ".repo-map" / "map.json"
+    out = Path(ns.out) if ns.out else map_path.parent / "index.html"
+
+    try:
+        data = json.loads(map_path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        print(f"map not found: {map_path}", file=sys.stderr)
+        return 1
+    except json.JSONDecodeError as exc:
+        print(f"map.json is not valid JSON: {exc}", file=sys.stderr)
+        return 1
+
+    survey = map_path.parent / "survey.json"
+    if survey.exists():
+        sv = json.loads(survey.read_text())
+        graph = sv.get("index") or sv.get("python", {}).get("file_graph", {})
+        for f in data.get("files") or []:
+            g = graph.get(f.get("path"), {})
+            for key in ("uses", "used_by"):
+                if key not in f and g.get(key):
+                    f[key] = g[key]
+
+    chk = Checker(root)
+    structural(data, chk)
+    chk.walk(data, "$")
+
+    for w in chk.warnings:
+        print(f"warning: {w}")
+    if chk.errors:
+        print(f"\n{len(chk.errors)} problem(s); nothing written:", file=sys.stderr)
+        for e in chk.errors:
+            print(f"  - {e}", file=sys.stderr)
+        return 1
+
+    payload = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
+    html = TEMPLATE.read_text(encoding="utf-8")
+    title = data["meta"]["title"].replace("&", "&amp;").replace("<", "&lt;")
+    html = html.replace("__TITLE__", title).replace("__MAP_DATA__", payload)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(html, encoding="utf-8")
+    guesses = json.dumps(data).count('"guess": true')
+    print(f"ok: {chk.refs_checked} refs checked, {guesses} marked as guess → {out}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
