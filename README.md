@@ -2,7 +2,10 @@
 
 An agent skill that builds a **study map** of a code repository: one local HTML page that teaches a junior developer how the code works. It covers what each file and function does, how they connect, and how one real action moves through the code, stop by stop.
 
-It is for people who build with AI help and want to stop treating their own repos as magic.
+It is for people who build with AI help and want to stop treating their own repos as magic. It has two uses:
+
+1. **Understand a whole repo** (the full map).
+2. **Understand your current work** before you commit or open a PR: what is changing, how it connects to the rest, what it could affect, what to double-check ("explain my changes").
 
 ## What you get
 
@@ -20,6 +23,29 @@ Ask the agent to "map this repo" and it writes `.repo-map/index.html` inside tha
 | What changed | In update mode: what new commits added, and why |
 
 Every claim points to a real `file:line`, and the renderer refuses refs that don't exist. Anything inferred instead of read is marked as a guess.
+
+## Explain my changes
+
+While you build, ask: **"explain my changes"** (also "what is in my PR", "what did the agent just change", "before I commit"). It needs no map. You get `.repo-map/change.html` and a short summary in chat.
+
+It compares your work against the branch it will merge into, and **always says what it compared**: "Compared `staging` against `main`: 5 commits (9 files), plus 3 files not committed yet." If that is not what you meant, correct it in one line ("since `main`", "since commit abc123", "only what I have not committed").
+
+- Committed work and uncommitted work (including new, untracked files) are both included and kept apart.
+- Empty commits (like `chore: open #12`) and merge commits are skipped.
+- The base is the closest of `main`, `master`, `staging`, `develop` that is not your current branch. On `main`/`master`, only uncommitted work is compared.
+- You get: what changed (in plain words, with links to the lines), how it connects (who calls it, what it calls), what could break, things worth double-checking (leads to confirm, not verdicts), which tests touch it, and questions to ask yourself.
+
+Examples:
+
+| Your situation | What you say | What is compared |
+|---|---|---|
+| On `staging`, new PR, the agent edited code, nothing committed | "explain my changes" | `staging` against `main`; the uncommitted edits (the empty "open" commit is skipped) |
+| On `staging`, the PR has commits, plus new uncommitted fixes | "explain my changes" | The commits and the new fixes, in two blocks; says when a fix changes something a commit already changed |
+| On a dedicated branch, commits plus uncommitted fixes | "explain my changes" | The branch against the closest base (`staging` or `main`); it says which |
+| Only the new fixes | "explain only what I have not committed" | Uncommitted edits against the last commit |
+| Back to an old PR | "explain my changes since main" | Everything on the branch as it stands now |
+
+Limits: an already-merged PR has nothing left to compare (give a base by hand, e.g. the commit before the merge); after a squash merge, the old branch looks different from the base, so give an explicit base.
 
 ## Requirements
 
@@ -79,6 +105,8 @@ In the agent chat, inside the repo you want to understand:
 
 - "Map this repo" / "Help me understand this codebase" → full map
 - "Update the repo map" (when `.repo-map/` already exists) → maps only what changed since the last mapped commit
+- "Explain my changes" → the change page described above
+- Just `/repo-map` with nothing else → the agent asks which of these you want
 
 Then open `.repo-map/index.html` in a browser. Consider adding `.repo-map/` to that repo's `.gitignore`; the skill asks before doing it.
 

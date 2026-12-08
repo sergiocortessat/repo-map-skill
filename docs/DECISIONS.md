@@ -76,3 +76,22 @@ Why repo-map is built the way it is. Each entry has the decision, why it was mad
 ## Public repo, generic test descriptions
 - **Why:** The test repos are private, and some test results were security problems in them. The docs describe them by stack and size only.
 - **Cost:** Another person cannot rerun the exact same tests. `docs/TESTING.md` explains how to choose equivalent repos.
+
+## "Explain my changes" compares against the closest base, and always says which
+- **Why:** The owner works two ways: directly on `staging` (PR `staging` → `main`) and on dedicated branches. One rule serves both: the base is the closest of `main`/`master`/`staging`/`develop` that is not the current branch, where closest means the fewest commits that HEAD has and it lacks. On `staging` that gives `main`; on a branch cut from `staging` it gives `staging`. A wrong guess is the main way to explain the wrong thing, so the first line of the page and of the chat is always "Compared X against Y", and the user corrects it in one line.
+- **Cost:** A squash merge makes an old branch look different from its base (explicit `--base` fixes it), and a merged PR has nothing left to compare. On `main`/`master` only uncommitted work is compared, because comparing against another branch there would show unrelated history.
+
+## Empty and merge commits are skipped; nothing to compare means ask
+- **Why:** The owner's flow opens work with an empty `chore: open #N` commit; counting it would say "1 commit" for no work. When there is nothing to compare (e.g. `staging` was just merged), the script exits with code 4 and the agent asks for a base. It never invents one.
+
+## Uncommitted work is part of the change, but kept apart
+- **Why:** The common moment to ask is right after an agent edited code and before the commit. Committed and uncommitted work get separate blocks, and a file in both is split by hunks, so the reader sees "the commit added 5; the edit not committed yet makes it 10".
+
+## The change mode needs no full map
+- **Why:** A full map of a big repo is a long run. The change mode surveys the working tree itself (seconds) and explains only the change and its connections. A full map, when present, could add glossary terms later (roadmap).
+
+## Leads are collapsed when they would be noise
+- **Why:** In a repo with no tests, "no test imports X" for every changed file is noise; so is "no auth guard" on every route of an app that has no authentication. These become one lead saying so. A lead list the reader learns to ignore is worse than none.
+
+## Refs in a change page point at the working tree; removed code is described, not referenced
+- **Why:** The renderer checks refs against files on disk, and deleted code has no line. Items use `removed: true` and text instead.

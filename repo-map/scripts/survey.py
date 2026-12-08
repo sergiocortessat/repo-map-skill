@@ -89,6 +89,7 @@ COMMON_NAMES = {
     "next", "test", "type", "types", "item", "items", "list", "get", "set", "run", "start", "stop", "self",
 }
 IDENT = re.compile(r"[A-Za-z_$][\w$]*")
+TEST_RE = re.compile(r"(^|/)(tests?|__tests__|e2e)/|[._-](test|spec)\.[a-z]+$|(^|/)test_[^/]+\.py$|_test\.(go|py|rb)$")
 
 
 # ------------------------------------------------------------------ helpers ---
@@ -382,8 +383,7 @@ def survey(root: Path) -> dict:
     areas = find_areas(manifests)
     docs = [r for r in files if r.lower().endswith((".md", ".mdx")) and (
         "/" not in r or r.lower().startswith(("docs/", "doc/")) or PurePosixPath(r).name.lower().startswith("readme"))]
-    tests = [r for r in files if lang_of(r) not in NON_CODE | {None} and re.search(
-        r"(^|/)(tests?|__tests__|e2e)/|[._-](test|spec)\.[a-z]+$|(^|/)test_[^/]+\.py$|_test\.(go|py|rb)$", r)]
+    tests = [r for r in files if lang_of(r) not in NON_CODE | {None} and TEST_RE.search(r)]
 
     # ---- conventions
     conv_hits = []

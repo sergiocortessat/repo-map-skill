@@ -3,6 +3,7 @@
 
 Standard library only. Usage:
     python3 render.py <repo-root> [--map PATH] [--out PATH]
+    python3 render.py <repo-root> --change        # .repo-map/change.json -> .repo-map/change.html
 
 Exit 0: page written. Exit 1: problems found (listed); nothing is written.
 Every ref ("path", "path:line", "path:start-end") must point at a real file and
@@ -188,15 +189,63 @@ def structural(data: dict, chk: Checker) -> None:
             chk.warnings.append(f"$.glossary[{i}] ({g.get('term')}): missing term or why_here")
 
 
+def structural_change(data: dict, chk: Checker, survey_path: Path) -> None:
+    """The "explain my changes" page (change.json). Same ref rules as the full map."""
+    if data.get("kind") != "change":
+        chk.errors.append('$.kind: must be "change"')
+    meta = data.get("meta") or {}
+    for k in ("title", "one_liner", "commit"):
+        if not meta.get(k):
+            chk.errors.append(f"$.meta.{k}: required")
+    if not (data.get("range") or {}).get("line"):
+        chk.errors.append("$.range.line: required (copy it from change-survey.json: what was compared)")
+    if not (data.get("summary") or {}).get("what"):
+        chk.errors.append("$.summary.what: required")
+    items = data.get("items")
+    if not isinstance(items, list) or not items:
+        chk.errors.append("$.items: required (list, non-empty): one entry per change")
+    covered: set[str] = set()
+    for i, it in enumerate(items or []):
+        if not it.get("title") or not it.get("what"):
+            chk.errors.append(f"$.items[{i}]: needs title and what")
+        if it.get("block", "committed") not in ("committed", "uncommitted", "both"):
+            chk.errors.append(f"$.items[{i}].block: must be committed, uncommitted or both")
+        if not it.get("refs") and not any(fn.get("ref") for fn in it.get("functions") or []) and not it.get("removed"):
+            chk.errors.append(f"$.items[{i}] ({it.get('title')}): no ref; point at the new lines, or set removed: true for deleted code")
+        covered |= set(it.get("files") or [])
+    for i, q in enumerate(data.get("ask_yourself") or []):
+        if not (q.get("q") if isinstance(q, dict) else q):
+            chk.errors.append(f"$.ask_yourself[{i}]: needs q")
+    if survey_path.exists():
+        sv = json.loads(survey_path.read_text())
+        if sv.get("range", {}).get("merge_base") and meta.get("commit") and \
+                sv["range"].get("head_sha") and not sv["range"]["head_sha"].startswith(meta["commit"][:7]):
+            chk.warnings.append("meta.commit is not the HEAD the change survey was made at: run changes.py again")
+        known = {f["path"] for f in sv.get("files", [])}
+        for i, it in enumerate(items or []):
+            for f in it.get("files") or []:
+                if f not in known:
+                    chk.warnings.append(f"$.items[{i}].files: {f} is not in the change survey (typo, or the work moved on: run changes.py again)")
+        missing = sorted(known - covered)
+        if missing:
+            chk.warnings.append(f"{len(missing)} changed file(s) are not mentioned in any item: " + ", ".join(missing[:8])
+                                + (" ..." if len(missing) > 8 else "") + " (group small files into one item, but do not skip them)")
+        for l in sv.get("leads", []):
+            if l["kind"] in ("auth", "rls") and not any(l["ref"].split(":")[0] in " ".join(d.get("refs", [])) for d in data.get("double_check") or []):
+                chk.warnings.append(f"lead not addressed in double_check: [{l['kind']}] {l['text'][:90]}")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("root", nargs="?", default=".")
     ap.add_argument("--map")
     ap.add_argument("--out")
+    ap.add_argument("--change", action="store_true", help="render .repo-map/change.json (explain my changes)")
     ns = ap.parse_args()
     root = Path(ns.root).resolve()
-    map_path = Path(ns.map) if ns.map else root / ".repo-map" / "map.json"
-    out = Path(ns.out) if ns.out else map_path.parent / "index.html"
+    default_name = "change" if ns.change else "map"
+    map_path = Path(ns.map) if ns.map else root / ".repo-map" / f"{default_name}.json"
+    out = Path(ns.out) if ns.out else map_path.parent / ("change.html" if ns.change else "index.html")
 
     try:
         data = json.loads(map_path.read_text(encoding="utf-8"))
@@ -208,7 +257,7 @@ def main() -> int:
         return 1
 
     survey = map_path.parent / "survey.json"
-    if survey.exists():
+    if survey.exists() and not ns.change:
         sv = json.loads(survey.read_text())
         graph = sv.get("index") or sv.get("python", {}).get("file_graph", {})
         for f in data.get("files") or []:
@@ -218,7 +267,10 @@ def main() -> int:
                     f[key] = g[key]
 
     chk = Checker(root)
-    structural(data, chk)
+    if ns.change:
+        structural_change(data, chk, map_path.parent / "change-survey.json")
+    else:
+        structural(data, chk)
     chk.walk(data, "$")
 
     for w in chk.warnings:

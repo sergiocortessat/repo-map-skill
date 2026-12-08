@@ -2,6 +2,19 @@
 
 What each round of work changed, newest first. The skill was built and refined in one long working session with an AI agent, and each round was tested on real repositories (see [`docs/TESTING.md`](docs/TESTING.md)).
 
+## 0.7 — 2026-12-08 · Explain my changes
+
+A second use for the skill: understand your current work (a branch, a PR, edits an agent just made) before you commit or ask for review. It needs no map.
+
+- New `scripts/changes.py`. It compares your work against a base and always prints what it compared. The base is `--base REF`, else the closest of `main`/`master`/`staging`/`develop` that is not the current branch (fewest commits ahead). On `main`/`master`, or with no other branch, only uncommitted work is compared; `--only-uncommitted` forces it.
+- Committed, uncommitted and untracked work are all included and kept apart; a file in both is split ("edited again, not committed"). Merge commits and empty commits (`chore: open #N`) are skipped. Exit code 4 means nothing to compare: the agent asks for a base instead of inventing one.
+- Facts: git hunks mapped onto definitions (added / modified functions), removed definitions, renames and deletions, `used_by` and callers outside the change, routes and actions with their auth result, tables touched by migrations with RLS and policies, dependency changes from the manifest at the base, tests that import the changed files (directly or through one file), lockfile changes.
+- **Leads** (questions to confirm in the code, never verdicts): endpoint without a guard, new table without RLS, changed file no test imports, changed function used elsewhere, removed function still mentioned, new dependency, deleted test, file changed in a commit and again after it. Noisy ones collapse into one (a repo with no tests, or no auth anywhere).
+- New page: `render.py --change` validates `change.json` (refs against the working tree, every changed file covered, unaddressed auth/RLS leads warned) and writes `change.html` from the same template (`kind: "change"`: Summary, What changed, How it connects, Double-check, Tests, Ask yourself).
+- A bare `/repo-map` (no request) asks one question first: explain my changes, map the whole repo, or update the map. The question mentions what it sees (e.g. uncommitted files on `staging`).
+- `SKILL.md` has the new mode and its trigger phrases; `references/change-schema.md` and a "model change" in the writing guide.
+- `survey.py` exposes the test-file pattern as `TEST_RE`, shared with the new script.
+
 ## 0.6 — 2026-12-08 · Its own repository
 
 - The skill now lives in this repo under `repo-map/`. It's installed with a symlink (one source of truth) or by copying the folder.

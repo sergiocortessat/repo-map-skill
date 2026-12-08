@@ -36,6 +36,26 @@ Run `survey.py <repo>` on each one, then `--query checks` and `--query schema` w
 - A table whose unnamed unique constraint is dropped by a later migration no longer lists it.
 - `installed (pnpm-lock.yaml)`: `next 15.5.x`, not the manifest's `^15.2.2`.
 
+## Explain my changes: scenarios
+
+Build each state with real git commands in a throwaway repo (a small Python package under `src/<pkg>/` with `__init__.py` and a test, a Next.js-style `src/app/.../actions.ts` with `"use server"`, a `package.json`, and an SQL migration; commit it on `main`, then `git switch -c staging`). Never test on a real repo directly: copy it first. Run `changes.py <repo>` and check the first line, the blocks, the base picked and the leads.
+
+| # | State | Expected |
+|---|---|---|
+| 1 | On `staging`: one empty `chore: open #N` commit, plus uncommitted edits (a changed function, a new action without a guard, a new migration creating a table without RLS, a new dependency in `package.json`) | `Compared staging against main (...): no real commits (1 empty commit skipped), 4 files not committed yet`; leads: auth (action is *new*), rls, callers, dependency |
+| 2 | On `staging`: one real commit that touches a file, then an uncommitted edit to the same file plus a new file | `1 real commit (1 file; 1 empty commit skipped), plus 2 files not committed yet`; the shared file is `both` and lists which functions were edited again; an `overlap` lead |
+| 3 | A branch cut from `staging` with a commit and an uncommitted edit | Base = `staging` (candidates list `main (2), staging (1)`); `--base main` switches it |
+| 4 | `--only-uncommitted` | `Compared your uncommitted changes on <branch> against its last commit` |
+| 5 | On `main` with an edit | Only uncommitted compared, with a note |
+| 6 | `staging` equal to `main`, clean | `Nothing to compare ...`, exit code 4 |
+| 7 | Detached HEAD with an edit | A base is still picked; label `HEAD (detached at <sha>)` |
+| 8 | A renamed file and a deleted test file | Status `renamed` with the old path; `deleted` with `removed` function names; a `test-deleted` lead |
+| 9 | `--base nope` | Message and exit code 2 |
+| 10 | A repo with no tests and no auth anywhere (the monorepo-blueprint shape) with uncommitted work | One `untested` lead and one `auth` lead, not one per file or route |
+| 11 | A known commit range of the Python CLI shape (`--base <older commit>`) | The new command's functions listed as added, the new dependency flagged, `used_by` of changed files filled in |
+
+Then write a `change.json` for one scenario and run `render.py <repo> --change`: it must fail on a ref past the end of a file, on an item with no ref (unless `removed: true`), on a bad `block`, and warn about a changed file no item mentions.
+
 ## Expected results (render)
 
 - `render.py` on an existing map: `ok: N refs checked`, 0 errors. Warnings about thin stops should be few (a full map averages about 4 bullets and 2 functions per stop).

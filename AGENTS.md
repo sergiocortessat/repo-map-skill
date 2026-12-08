@@ -27,6 +27,15 @@ SKILL.md (agent instructions)
   │
   └─ 3. render.py <repo>        validates map.json + every ref → <repo>/.repo-map/index.html
         └─ assets/template.html (the page; data is injected as JSON)
+
+"Explain my changes" mode (a change in progress; needs no map):
+  1. changes.py <repo>          → <repo>/.repo-map/change-survey.json
+        base = --base | closest of main/master/staging/develop | uncommitted only;
+        runs survey.survey() on the working tree and adds: touched definitions (git hunks → defs),
+        impact (used_by, callers, routes/actions + auth, tables, dependencies, tests) and leads
+  2. the agent reads the diff + code and writes <repo>/.repo-map/change.json (references/change-schema.md)
+  3. render.py <repo> --change  validates change.json + refs → <repo>/.repo-map/change.html
+        (same template.html; M.kind === "change" switches the sections)
 ```
 
 ## Commands
@@ -37,6 +46,9 @@ Python 3.11+ is required (standard library only). With `uv`:
 uv run --no-project --python 3.12 python repo-map/scripts/survey.py <repo>
 uv run --no-project --python 3.12 python repo-map/scripts/survey.py <repo> --query checks
 uv run --no-project --python 3.12 python repo-map/scripts/render.py <repo>
+uv run --no-project --python 3.12 python repo-map/scripts/changes.py <repo> [--base REF | --only-uncommitted]
+uv run --no-project --python 3.12 python repo-map/scripts/changes.py <repo> --query summary|files|defs <path>|impact|leads
+uv run --no-project --python 3.12 python repo-map/scripts/render.py <repo> --change
 ```
 
 `--query` takes: `keys`, `file <path>`, `imports <path>`, `callers <name>`, `routes`, `entries`, `areas`, `conventions`, `schema [table]`, `checks`.
@@ -58,6 +70,7 @@ Prefer data over code. In order of preference:
 | Flag a file a dependency normally needs | Add to `expectations`: `when` (all packages) or `when_any`, `expect` (path regex), `expect_label`, `why`, and `source` (where the reason comes from: a doc you checked, not a guess). |
 | Read a new lockfile format | Add a branch in `scripts/lockfiles.py` and the file name to `LOCKS`. |
 | Support a language better than ctags does | Add `scripts/lang_<x>.py` returning the same record shape as `lang_js.read` (`defs` with `name, kind, line, end, signature, exported`; `imports` with `spec, names, resolves_to/external`), and call it from `survey()`. |
+| Add a check that produces a lead for a change | Add it in `changes.py` where `leads` are built (kind, ref on an existing line, a question, not a verdict); mention the kind in `references/change-schema.md`; make sure a repo with nothing relevant gets no lead (collapse noisy ones into one). |
 | Add a section to the page | Add the field to `references/map-schema.md`, validate it in `render.py` (`structural`), render it in `template.html` (hidden when empty), and tell the agent when to fill it in `SKILL.md`. |
 | Change how maps are written | Edit `references/writing-guide.md` (style, model stop) or `SKILL.md` (steps). Keep `SKILL.md` short: details go in `references/`. |
 
@@ -77,5 +90,6 @@ Everything the survey finds by name or shape (callers, routes, auth checks, expe
 1. The survey runs on the test repos in [`docs/TESTING.md`](docs/TESTING.md) with no new errors, and the expected results still hold (or the change explains why they moved).
 2. `render.py` renders an existing map with 0 errors.
 3. `python3 -c "import ast,sys; [ast.parse(open(f).read()) for f in sys.argv[1:]]" repo-map/scripts/*.py` passes, and so does the `node --check` above when the template changed.
+3b. If you touched `changes.py`, run the change scenarios in `docs/TESTING.md` (build the throwaway repos with real git commands) and check the first line, the blocks and the base picked.
 4. A `CHANGELOG.md` entry says what changed and why; `docs/DECISIONS.md` gets an entry for any new trade-off; `docs/ROADMAP.md` loses what was done and gains what was found.
 5. If you changed what the agent should do, `SKILL.md` and the references say it.

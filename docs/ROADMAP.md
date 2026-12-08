@@ -4,6 +4,11 @@ What is open, roughly in priority order. When you finish an item, remove it here
 
 ## Next
 
+- **Explain my changes: more checks.** A deleted or renamed file that other files still import (the survey does not record missing Python imports); a changed function whose signature changed (compare old and new signature, flag callers); a migration that drops a column the code still reads. Each needs a lead that stays quiet when nothing is wrong.
+- **Explain my changes: PR by number.** Read a PR through `gh` (title, description, linked issue, review comments) so `summary.why` comes from it, and so a merged PR can be explained. Needs `gh` and a login; keep it optional like the other tools.
+- **Explain my changes: reuse a full map.** When `.repo-map/map.json` exists, reuse its layer names and glossary terms, and link a changed file to the flow it sits in.
+- **Look at `change.html` in a real browser.** It was checked with a DOM stand-in in Node (no runtime errors, correct sections and text), not yet by eye.
+
 - **Check the "Other flows" table in a browser.** It was added in 0.5 and passed `node --check`, but nobody has looked at it on screen yet.
 - **Check `<skill-dir>` detection in Cursor.** Claude Code reports the skill's base folder; confirm what Cursor tells the agent, and that the fallback list finds the skill.
 - **Automated tests for the scripts.** Small fixture repos (Python, Express, Next.js + SQL migrations) under `tests/fixtures/`, plus standard-library `unittest` cases that check the survey's key outputs: entry points, routes with full paths, auth results, schema tables, installed versions. Today testing is manual, on private repos (see `TESTING.md`).

@@ -142,6 +142,7 @@ document.getElementById('oneliner').textContent = M.meta.one_liner;
 const meta = document.getElementById('meta');
 meta.append($('span', {class: 'pill', title: 'Commit this map was made from'}, 'commit ' + (M.meta.commit || '?').slice(0, 10)));
 if (M.meta.branch) meta.append($('span', {class: 'pill'}, M.meta.branch));
+if (M.meta.base) meta.append($('span', {class: 'pill', title: 'What the change was compared against'}, 'vs ' + M.meta.base));
 if (M.meta.dirty) meta.append($('span', {class: 'pill warn', title: 'There were uncommitted changes when mapped'}, 'uncommitted changes'));
 if (M.meta.previous_commit) meta.append($('span', {class: 'pill'}, 'updated from ' + M.meta.previous_commit.slice(0, 10)));
 if (M.meta.languages) meta.append($('span', {class: 'pill'}, M.meta.languages));
@@ -151,9 +152,10 @@ if (M.meta.generated) meta.append($('span', {class: 'pill'}, 'mapped ' + M.meta.
 const sections = [];
 const add = (id, label, build) => sections.push({id, label, build});
 const has = k => Array.isArray(M[k]) ? M[k].length : !!M[k];
+const CHANGE = M.kind === 'change';   // "explain my changes" page: a different set of sections, same look
 
 // ---------- overview
-add('overview', 'Overview', s => {
+if (!CHANGE) add('overview', 'Overview', s => {
   const o = M.overview || {};
   s.append($('h2', {}, 'What it does'), card(o, P(o.what_it_does), guess(o)));
   if (o.how_to_run?.length) s.append($('h3', {}, 'How you run it'), $('pre', {}, o.how_to_run.map(x => typeof x === 'object' ? (x.cmd || '') + (x.guess ? '   # guess: not seen in docs or scripts' : '') + (x.note ? '   # ' + x.note : '') : x).join('\n')));
@@ -281,6 +283,46 @@ if (has('changes')) add('changes', 'What changed', s => {
   M.changes.forEach(c => s.append(card(c, $('h3', {style: 'margin-top:0'}, c.title, guess(c)), $('div', {}, ...(c.commits || []).map(x => $('span', {class: 'pill'}, x))),
     P(c.what), c.why ? $('p', {}, $('b', {}, 'Why: '), prose(c.why)) : '', $('div', {}, refs(c.refs)))));
 });
+
+// ---------- change page (kind: "change")
+if (CHANGE) {
+  const R = M.range || {}, S = M.summary || {};
+  add('summary', 'Summary', s => {
+    s.append($('h2', {}, 'What this change does'), card(S, P(S.what), guess(S)));
+    if (S.why) s.append(card(null, $('b', {}, 'Why: '), prose(S.why)));
+    s.append($('h3', {}, 'What was compared'), card(null, P(R.line),
+      R.how === 'closest' ? $('p', {class: 'muted'}, 'The base was chosen automatically: the closest of main, master, staging and develop. If it is wrong, ask again with "since <branch or commit>".') : '',
+      R.how === 'only-uncommitted' ? $('p', {class: 'muted'}, 'Only edits that are not committed yet are compared. To include earlier commits, ask with "since <branch or commit>".') : '',
+      (R.commits || []).length ? $('ul', {class: 'bul'}, ...R.commits.map(c => $('li', {}, $('code', {}, c.sha), ' ', prose(c.subject)))) : ''));
+  });
+  add('items', 'What changed', s => {
+    const groups = [['committed', R.how === 'only-uncommitted' ? '' : 'In the branch so far (committed)'], ['both', 'Committed, then edited again (not committed yet)'],
+      ['uncommitted', R.how === 'only-uncommitted' ? 'Your uncommitted changes' : 'Not committed yet']];
+    groups.forEach(([key, label]) => { const items = (M.items || []).filter(x => (x.block || 'committed') === key); if (!items.length) return;
+      s.append($('h2', {}, label || 'Changes'));
+      items.forEach(x => s.append(card(x,
+        $('div', {}, $('h3', {style: 'margin:0 0 4px'}, prose(x.title), guess(x)), x.status ? $('span', {class: 'pill'}, x.status) : '', ...(x.files || []).map(f => $('span', {class: 'pill', style: 'margin-left:6px'}, f))),
+        bullets(x.what), x.why ? $('p', {}, $('b', {}, 'Why: '), prose(x.why)) : '',
+        (x.functions || []).length ? $('div', {}, ...x.functions.map(fn => $('div', {class: 'fn', style: 'padding:6px 10px;border:1px solid var(--line);border-radius:8px;margin:6px 0'},
+          $('b', {style: 'font:600 13px var(--mono)'}, fn.name), guess(fn), fn.in || fn.out ? $('div', {class: 'muted'}, (fn.in ? fn.in + ' ' : ''), '→ ', fn.out || '—') : '', fn.ref ? ref(fn.ref) : ''))) : '',
+        x.removed ? $('p', {class: 'muted'}, 'Removed code: there is no line to point at.') : '', $('div', {}, refs(x.refs))))); });
+  });
+  if (has('connections') || has('could_break')) add('connections', 'How it connects', s => {
+    if (has('connections')) { s.append($('h2', {}, 'How it connects to the rest'));
+      M.connections.forEach(c => s.append(card(c, $('h3', {style: 'margin-top:0'}, prose(c.title), guess(c)), bullets(c.what), $('div', {}, refs(c.refs))))); }
+    if (has('could_break')) { s.append($('h2', {}, 'What could break'));
+      M.could_break.forEach(c => s.append(card(c, bullets(c.text || c), $('div', {}, refs(c.refs))))); }
+  });
+  if (has('double_check')) add('check', 'Double-check', s => {
+    s.append($('h2', {}, 'Worth double-checking'), $('p', {class: 'muted'}, 'Leads found by reading the change. They are questions to confirm in the code, not verdicts. Nothing was changed in your repo.'));
+    M.double_check.forEach(x => s.append(card(x, $('div', {}, x.kind ? $('span', {class: 'sev ' + (x.severity || 'risk')}, x.kind) : '', $('b', {}, prose(x.title)), guess(x)), bullets(x.what), $('div', {}, refs(x.refs)))));
+  });
+  if (has('tests')) add('tests', 'Tests', s => { s.append($('h2', {}, 'Tests and this change'), card(null, bullets(M.tests))); });
+  if (has('ask_yourself')) add('ask', 'Ask yourself', s => {
+    s.append($('h2', {}, 'Questions to ask yourself'), $('p', {class: 'muted'}, 'If you can answer these without opening the diff, you understand the change.'));
+    M.ask_yourself.forEach((x, k) => s.append(card(null, $('b', {}, (k + 1) + '. '), prose(x.q || x), x.hint ? $('details', {}, $('summary', {}, 'Hint'), P(x.hint)) : '', $('div', {}, refs(x.refs)))));
+  });
+}
 
 // ---------- unknowns
 if (has('unknowns')) add('unknowns', 'Gaps', s => {

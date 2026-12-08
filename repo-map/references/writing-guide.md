@@ -77,6 +77,32 @@ The language doesn't matter, the shape does. The same bar for a stop in a web AP
 
 Compare a thin version of the Score stop, which is not acceptable: `"what": "OllamaScorer asks the model for notes (structured output), then to_ranked computes the total and stores the offer."` It is correct, but the reader can't explain it back.
 
+## Explaining a change (change.json)
+
+The reader is the same junior, but with a different question: "what is going on in my PR, and do I understand it before I commit or ask for review?" Write so they could explain the change back without opening the diff.
+
+- **Start from what the change does for the app**, not from the files. `summary.what` is 2–4 sentences; the `one_liner` is the whole change in one line.
+- **One item per change, not per file.** An item is a behaviour ("the strong cut-off moves from 70 to 80", "a new archive action"). Group the small files that serve it. Order items so each makes sense after the previous.
+- **Say what was there before and what is there now** with the real values ("`label` needed above 70, now above 80"). For deleted code say what it did and who used it.
+- **Keep committed and uncommitted apart** with `block`. When an uncommitted edit changes something a commit already changed, use `both` and say what each version did ("the commit added 5; the edit not committed yet makes it 10").
+- **How it connects:** who calls the changed code (from `--query impact`: `affects`, `callers_outside_change`), what it calls, which flow or route it is part of, and what that means for the user ("every report now uses the new cut-off"). Name the real functions.
+- **What could break:** only things you can point at (a caller that assumes the old behaviour, a test that checked it, a column the old query read). Do not list generic risks.
+- **Double-check = confirmed leads.** Each entry says what you saw, where, and the question for the reader. A lead you could not confirm goes in `unknowns`, or in `double_check` with `guess: true` and the words "not confirmed".
+- **Tests:** which tests exercise the changed code (`covering`), and which behaviour has none. Say "no test found by import" instead of "untested": the survey matches imports, not coverage.
+- **Questions to ask yourself (2–4):** each answerable from the page and the code, aimed at the intent ("why does the edit change the 5 to a 10?"), never trivia.
+- Never judge the work or its author. The page explains and asks; the reader decides.
+
+### Model change
+
+```json
+{"title": "The strong cut-off moves from 70 to 80", "block": "committed", "status": "modified",
+ "files": ["src/toy/scoring.py"],
+ "what": ["`label` returns \"strong\" only when the total is above 80; before it was above 70.",
+          "`make_report` calls `label` for every report, so every report uses the new cut-off."],
+ "why": "Not stated in the commit message (guess: a higher bar for the strong label).",
+ "refs": ["src/toy/scoring.py:6"]}
+```
+
 ## Exercises (5–8)
 
 Mix the levels:
