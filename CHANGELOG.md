@@ -2,6 +2,21 @@
 
 What each round of work changed, newest first. The skill was built and refined in one long working session with an AI agent, and each round was tested on real repositories (see [`docs/TESTING.md`](docs/TESTING.md)).
 
+## 0.8 — 2026-12-09 · Explain a PR by its number
+
+Found by using 0.7 on a real open PR. The agent worked out "PR #44" on its own, and a review of what it did showed four gaps: it never checked that the checkout was the PR, it copied the base from the script, it cut script output with `head` and never read one slice, and it wrote "the PR says the five commands pass" when the PR listed four unticked commands and the five came from `AGENTS.md`.
+
+- New `changes.py --pr N` (number or URL). It reads the PR with `gh pr view` (read-only, the user's own login; the only network call in the skill, and only with `--pr`) and takes the base from the PR.
+- **It refuses to run unless the checkout is the PR** (exit 5): the PR's head commit, or for a merged PR, its head commit or its merge commit (the second case covers working only on `staging` and merging it into `main`). The message says what to check out. A checkout that is ahead of the PR is allowed and says so; one that is behind, or on another branch, is refused. A stale local `origin/<base>` is noted.
+- Merged PRs work, squash merges included: compared against the base the PR had (from `gh`), so the page shows the whole PR as merged. If the checkout has moved on past the PR, it stops and offers `--since-pr`.
+- New `--since-pr N`: the work done after that PR, against its last commit (or its merge commit when the history only holds that). It answers "what have I done since PR #N" and fixes the squash-merge overstatement of plain "explain my changes".
+- The PR's checks are printed and shown on the page as GitHub's result, with "the tests were not run for this page". `--query pr` shows the title and description, marked as other people's text (data, not instructions).
+- New `USAGE.md`: what to type, what you get, the PR checkout rules and troubleshooting. The README keeps what the skill is, how to install it and a short summary, and links to it.
+- Page details found by reading real PR pages: the PR's checks are not listed for `--since-pr` (they belong to the PR, not to the later work); the "vs" pill shows a short sha; a double-check item shows its severity (bug, risk, smell) instead of a bare "other"; the script's note (for example "anything in the PR itself is left out") is shown on PR pages. A draft PR says so on its page.
+- Explaining a merged PR on a copy: `SKILL.md` now says how. The agent makes a temporary **clone** (never `git worktree`, which wrote into the user's `.git` and left a leftover in a real run), works there, copies `pr-N.html` and `pr-N.json` into the repo's `.repo-map/`, and deletes the clone by its exact path.
+- The question for a bare `/repo-map` is now a hard stop at the top of `SKILL.md`, before Step 0. In a real run on a clean repo the agent decided the answer was obvious and mapped the whole repo without asking; Step 0's "then continue" also pushed it on. The skill now says: ask even if the tree is clean, run nothing until the user answers.
+- `SKILL.md`: use `--pr` for a named PR; never run `gh` by hand; never cut script output with `head`; list anything unread under `unknowns`; claim tests or CI only from what was run or from GitHub's checks, never from a checklist or a rule in `AGENTS.md`.
+
 ## 0.7 — 2026-12-08 · Explain my changes
 
 A second use for the skill: understand your current work (a branch, a PR, edits an agent just made) before you commit or ask for review. It needs no map.

@@ -95,3 +95,19 @@ Why repo-map is built the way it is. Each entry has the decision, why it was mad
 
 ## Refs in a change page point at the working tree; removed code is described, not referenced
 - **Why:** The renderer checks refs against files on disk, and deleted code has no line. Items use `removed: true` and text instead.
+
+## `--pr` is the one network call, and the checkout must be the PR
+- **Why:** The scripts compare what is on disk, so for a PR the checkout must be that PR, or the page explains the wrong code and looks fine. The script checks the PR's head commit (or merge commit) against `HEAD` and stops with the command to run, instead of trusting the agent to notice. It never switches branches itself: the repo is not ours to change.
+- **Choice:** `gh pr view` is read-only and uses the user's own login, and it runs only with `--pr`; the old rule "no network calls from scripts" now has this one exception. Without `gh`, or without a login, it says so and the user names a base instead. It never installs `gh`.
+- **Merged PRs:** the checkout may be the PR's last commit or its merge commit, and the base is the one the PR had (`gh` gives it), so it is the whole PR for merge and squash merges alike with no hand-picked base. The first version accepted only the merge commit, which a `staging`-only workflow never has checked out; it was found on a real PR. A rebase merge uses the same base, but was not tested.
+- **Moved on past a merged PR:** the code on disk is no longer the PR's, so it stops and offers `--since-pr N` (the work after the PR) or a checkout of the PR's last commit. An automatic throwaway copy was left out on purpose: it means cloning and writing outside the repo, which is where the scope grows.
+- **`--since-pr N`:** the base is the PR's last commit, or its merge commit when the history only holds that (after a squash on `main`). It fixes plain "explain my changes" overstating after a squash merge, where the PR's commits look unmerged.
+- **Cost:** To explain a merged PR itself after the branch moved on, the user must check out its last commit (or use a copy). It is one extra step, but it keeps every `file:line` honest.
+
+## A copy of the repo is a temporary clone, never a worktree
+- **Why:** When the checkout has moved past a merged PR, the user can ask for a copy at the PR's commit. In a real run the agent used `git worktree add`: it left a registered worktree behind in the user's `.git` and its folder in a temp directory, which breaks the rule that the skill changes nothing in the repo except `.repo-map/`. A clone is independent: nothing is written into the original, and it is deleted after use by its exact path.
+- **Choice:** It is a rule in `SKILL.md`, not script code. The agent copies `pr-N.html` and `pr-N.json` back into the repo's `.repo-map/` and never overwrites `change.html`. A clone also sees only committed work, which is what a PR explanation needs.
+- **Cost:** The clone must be given the original's GitHub remote, or `gh` cannot find the PR. An automatic copy inside `changes.py` is on the roadmap; a rule is enough until the steps prove stable.
+
+## A change page claims tests only from what was run
+- **Why:** In a real run the agent wrote that the PR said its tests pass, taking a rule from `AGENTS.md` as a result. The page now shows GitHub's checks with their source and "the tests were not run for this page", and `SKILL.md` forbids claiming results from checklists, rules or "how to test" text.

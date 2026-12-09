@@ -46,8 +46,8 @@ Python 3.11+ is required (standard library only). With `uv`:
 uv run --no-project --python 3.12 python repo-map/scripts/survey.py <repo>
 uv run --no-project --python 3.12 python repo-map/scripts/survey.py <repo> --query checks
 uv run --no-project --python 3.12 python repo-map/scripts/render.py <repo>
-uv run --no-project --python 3.12 python repo-map/scripts/changes.py <repo> [--base REF | --only-uncommitted]
-uv run --no-project --python 3.12 python repo-map/scripts/changes.py <repo> --query summary|files|defs <path>|impact|leads
+uv run --no-project --python 3.12 python repo-map/scripts/changes.py <repo> [--base REF | --only-uncommitted | --pr N | --since-pr N]
+uv run --no-project --python 3.12 python repo-map/scripts/changes.py <repo> --query summary|files|defs <path>|impact|leads|pr
 uv run --no-project --python 3.12 python repo-map/scripts/render.py <repo> --change
 ```
 
@@ -78,7 +78,7 @@ Everything the survey finds by name or shape (callers, routes, auth checks, expe
 
 ## Rules for changes
 
-- Standard library only in `scripts/`. No network calls from scripts.
+- Standard library only in `scripts/`. No network calls from scripts, with one exception: `changes.py --pr` runs `gh pr view` (read-only, the user's own login). See `docs/DECISIONS.md`.
 - Never let a script or the skill install tools, or change the repo being mapped (except writing `.repo-map/`).
 - Paths in `SKILL.md` use `<skill-dir>`; never hard-code `~/.claude/skills`.
 - No secrets or personal data in maps, docs or examples. This repo is public: describe test repos generically.
