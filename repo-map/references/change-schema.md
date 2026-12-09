@@ -22,7 +22,10 @@ Important differences from the full map:
   },
   "range": {                              // (req) copy from change-survey.json → range
     "line": "Compared `staging` against `main` (merge-base 27f0f6f): ...",   // (req) copy it as it is
-    "how": "closest",                     // closest | explicit | only-uncommitted
+    "how": "closest",                     // closest | explicit | only-uncommitted | pr | since-pr
+    "note": "...",                        // copy range.note when there is one (shown for pr / since-pr)
+    "pr": {"number": 44, "title": "...", "url": "https://github.com/...", "state": "OPEN",
+           "checks": [{"name": "ci", "result": "success"}]},   // only for --pr: copy it as it is (the page shows it)
     "commits": [{"sha": "b751941", "subject": "feat: bonus"}]   // the real commits (not empty, not merges)
   },
   "summary": {                            // (req)
@@ -47,7 +50,7 @@ Important differences from the full map:
   ],
   "could_break": [{"text": "What could stop working, and why.", "refs": ["src/toy/report.py:6"]}],
   "double_check": [                       // leads from the survey you CONFIRMED in the code (never copy a lead unread)
-    {"title": "New action has no login check", "kind": "auth",   // kind: auth | rls | untested | callers | removed | dependency | overlap | other
+    {"title": "New action has no login check", "kind": "auth",   // kind: auth | rls | untested | callers | removed | dependency | overlap | other; optional severity: bug | risk | smell (shown first when present)
      "severity": "risk",                  // optional: security | bug | risk | smell (colours the tag)
      "what": ["What you saw and why it matters."], "refs": ["src/app/companies/actions.ts:9"], "guess": false}
   ],
