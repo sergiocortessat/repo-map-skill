@@ -3,3 +3,6 @@ __pycache__/
 *.pyc
 # a map made while testing the skill on this repo
 .repo-map/
+
+# personal notes, not shared
+*.local.md

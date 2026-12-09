@@ -53,6 +53,17 @@ Build each state with real git commands in a throwaway repo (a small Python pack
 | 9 | `--base nope` | Message and exit code 2 |
 | 10 | A repo with no tests and no auth anywhere (the monorepo-blueprint shape) with uncommitted work | One `untested` lead and one `auth` lead, not one per file or route |
 | 11 | A known commit range of the Python CLI shape (`--base <older commit>`) | The new command's functions listed as added, the new dependency flagged, `used_by` of changed files filled in |
+| 12 | `--pr N` with a fake `gh` (a script on `PATH` that prints the JSON `gh pr view` would), checkout = the PR's head | `PR #N (open): Compared ...`; the PR title and checks are printed; exit 0 |
+| 13 | Same, with an uncommitted edit, and with one extra local commit | Edit shown as "not committed yet"; the extra commit is included with a note that it is not on the PR yet |
+| 14 | Same, but the checkout is behind the PR, or on another branch | Exit 5, nothing written, a message with the command to run |
+| 15 | `gh` fails (unknown number), `gh` missing from `PATH`, `--pr` with `--base` | Exit 2 with a plain message each; `gh` is never installed |
+| 16 | A merged PR, checkout = its merge commit (real clone, real `gh`) | `PR #N (merged): Compared the merge commit ... against `main` before the merge`; the same files the PR lists; wrong checkout gives exit 5 |
+| 16 | A merged PR (a merge-commit repo and a squash repo built with git, a fake `gh`): checkout = the PR's last commit, and checkout = its merge commit | Both work; `PR #N (merged): Compared ... against `main` before the merge`; the squash one lists the PR's files |
+| 17 | Same merged PR, a commit added after it, `--pr N`; and a branch unrelated to the PR | Exit 5; the first message offers `--since-pr N`, the second asks for the PR's commit |
+| 18 | Same, `--since-pr N` (merge-commit repo on `staging`; squash repo on `main`) | `Since PR #N (merged): Compared ... against PR #N's last commit` (merge commit on `main` after a squash); only the later commit; with `--pr` too: exit 2 |
+| 19 | Clones of two real repos: one at the PR's last commit (the `staging` flow), one on `main` 8 commits past the PR | The first works; the second exits 5, then `--since-pr` lists the 7 later real commits |
+| 20 | The copy procedure from `SKILL.md`, by hand: a temporary clone of a real repo, remote set to the original's, detached at a merged PR's last commit, `--pr N` run there | Same commits and files as the PR; the original repo has no new worktree or branch (`git worktree list` shows only itself); the clone is deleted by its exact path |
+| 21 | Type only `/repo-map` in a clean repo, then in a repo with uncommitted files, then in one that already has a map | It asks one question with the right choices (3 only when `map.json` exists), mentions the uncommitted files, and runs nothing until you answer; with a named request ("explain PR #44") it does not ask |
 
 Then write a `change.json` for one scenario and run `render.py <repo> --change`: it must fail on a ref past the end of a file, on an item with no ref (unless `removed: true`), on a bad `block`, and warn about a changed file no item mentions.
 

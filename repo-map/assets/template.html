@@ -142,7 +142,7 @@ document.getElementById('oneliner').textContent = M.meta.one_liner;
 const meta = document.getElementById('meta');
 meta.append($('span', {class: 'pill', title: 'Commit this map was made from'}, 'commit ' + (M.meta.commit || '?').slice(0, 10)));
 if (M.meta.branch) meta.append($('span', {class: 'pill'}, M.meta.branch));
-if (M.meta.base) meta.append($('span', {class: 'pill', title: 'What the change was compared against'}, 'vs ' + M.meta.base));
+if (M.meta.base) meta.append($('span', {class: 'pill', title: 'What the change was compared against: ' + M.meta.base}, 'vs ' + (/^[0-9a-f]{40}$/.test(M.meta.base) ? M.meta.base.slice(0, 7) : M.meta.base)));
 if (M.meta.dirty) meta.append($('span', {class: 'pill warn', title: 'There were uncommitted changes when mapped'}, 'uncommitted changes'));
 if (M.meta.previous_commit) meta.append($('span', {class: 'pill'}, 'updated from ' + M.meta.previous_commit.slice(0, 10)));
 if (M.meta.languages) meta.append($('span', {class: 'pill'}, M.meta.languages));
@@ -290,7 +290,12 @@ if (CHANGE) {
   add('summary', 'Summary', s => {
     s.append($('h2', {}, 'What this change does'), card(S, P(S.what), guess(S)));
     if (S.why) s.append(card(null, $('b', {}, 'Why: '), prose(S.why)));
+    const PRI = R.pr;
     s.append($('h3', {}, 'What was compared'), card(null, P(R.line),
+      PRI ? $('p', {}, 'Pull request ', /^https:\/\//.test(PRI.url || '') ? $('a', {href: PRI.url, target: '_blank', rel: 'noopener'}, '#' + PRI.number) : '#' + PRI.number, ': ', PRI.title || '', ' (', String(PRI.state || '').toLowerCase() + (PRI.draft ? ', draft' : ''), ')') : '',
+      PRI && R.note && (R.how === 'pr' || R.how === 'since-pr') ? $('p', {class: 'muted'}, R.note) : '',
+      PRI && R.how === 'since-pr' ? $('p', {class: 'muted'}, 'The checks GitHub shows for that PR belong to the PR itself, not to this later work, so they are not listed here. The tests were not run for this page.') : '',
+      PRI && R.how !== 'since-pr' ? $('p', {class: 'muted'}, (PRI.checks || []).length ? 'Checks GitHub reports: ' + PRI.checks.map(c => c.name + ' ' + c.result).join(', ') + '. The tests were not run for this page.' : 'GitHub reports no checks for this PR, and the tests were not run for this page.') : '',
       R.how === 'closest' ? $('p', {class: 'muted'}, 'The base was chosen automatically: the closest of main, master, staging and develop. If it is wrong, ask again with "since <branch or commit>".') : '',
       R.how === 'only-uncommitted' ? $('p', {class: 'muted'}, 'Only edits that are not committed yet are compared. To include earlier commits, ask with "since <branch or commit>".') : '',
       (R.commits || []).length ? $('ul', {class: 'bul'}, ...R.commits.map(c => $('li', {}, $('code', {}, c.sha), ' ', prose(c.subject)))) : ''));
@@ -315,7 +320,7 @@ if (CHANGE) {
   });
   if (has('double_check')) add('check', 'Double-check', s => {
     s.append($('h2', {}, 'Worth double-checking'), $('p', {class: 'muted'}, 'Leads found by reading the change. They are questions to confirm in the code, not verdicts. Nothing was changed in your repo.'));
-    M.double_check.forEach(x => s.append(card(x, $('div', {}, x.kind ? $('span', {class: 'sev ' + (x.severity || 'risk')}, x.kind) : '', $('b', {}, prose(x.title)), guess(x)), bullets(x.what), $('div', {}, refs(x.refs)))));
+    M.double_check.forEach(x => s.append(card(x, $('div', {}, x.kind || x.severity ? $('span', {class: 'sev ' + (x.severity || 'risk')}, [x.severity, x.kind && x.kind !== 'other' ? x.kind : ''].filter(Boolean).join(' · ') || x.kind) : '', $('b', {}, prose(x.title)), guess(x)), bullets(x.what), $('div', {}, refs(x.refs)))));
   });
   if (has('tests')) add('tests', 'Tests', s => { s.append($('h2', {}, 'Tests and this change'), card(null, bullets(M.tests))); });
   if (has('ask_yourself')) add('ask', 'Ask yourself', s => {

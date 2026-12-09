@@ -5,7 +5,7 @@ What is open, roughly in priority order. When you finish an item, remove it here
 ## Next
 
 - **Explain my changes: more checks.** A deleted or renamed file that other files still import (the survey does not record missing Python imports); a changed function whose signature changed (compare old and new signature, flag callers); a migration that drops a column the code still reads. Each needs a lead that stays quiet when nothing is wrong.
-- **Explain my changes: PR by number.** Read a PR through `gh` (title, description, linked issue, review comments) so `summary.why` comes from it, and so a merged PR can be explained. Needs `gh` and a login; keep it optional like the other tools.
+- **Explain my changes: more from a PR.** Read the linked issue and review comments (`--pr` reads the title, description and checks today); test a rebase merge with several commits (it should work, but was not tested); make the throwaway clone a script step (`--pr N --copy`) instead of a rule the agent follows.
 - **Explain my changes: reuse a full map.** When `.repo-map/map.json` exists, reuse its layer names and glossary terms, and link a changed file to the flow it sits in.
 - **Look at `change.html` in a real browser.** It was checked with a DOM stand-in in Node (no runtime errors, correct sections and text), not yet by eye.
 

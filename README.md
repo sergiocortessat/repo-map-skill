@@ -26,26 +26,9 @@ Every claim points to a real `file:line`, and the renderer refuses refs that don
 
 ## Explain my changes
 
-While you build, ask: **"explain my changes"** (also "what is in my PR", "what did the agent just change", "before I commit"). It needs no map. You get `.repo-map/change.html` and a short summary in chat.
+While you build, ask **"explain my changes"** or **"explain PR #44"**. No map needed. You get `.repo-map/change.html` and a short summary in chat: what changed, how it connects, what it could affect, what to double-check, and which tests touch it.
 
-It compares your work against the branch it will merge into, and **always says what it compared**: "Compared `staging` against `main`: 5 commits (9 files), plus 3 files not committed yet." If that is not what you meant, correct it in one line ("since `main`", "since commit abc123", "only what I have not committed").
-
-- Committed work and uncommitted work (including new, untracked files) are both included and kept apart.
-- Empty commits (like `chore: open #12`) and merge commits are skipped.
-- The base is the closest of `main`, `master`, `staging`, `develop` that is not your current branch. On `main`/`master`, only uncommitted work is compared.
-- You get: what changed (in plain words, with links to the lines), how it connects (who calls it, what it calls), what could break, things worth double-checking (leads to confirm, not verdicts), which tests touch it, and questions to ask yourself.
-
-Examples:
-
-| Your situation | What you say | What is compared |
-|---|---|---|
-| On `staging`, new PR, the agent edited code, nothing committed | "explain my changes" | `staging` against `main`; the uncommitted edits (the empty "open" commit is skipped) |
-| On `staging`, the PR has commits, plus new uncommitted fixes | "explain my changes" | The commits and the new fixes, in two blocks; says when a fix changes something a commit already changed |
-| On a dedicated branch, commits plus uncommitted fixes | "explain my changes" | The branch against the closest base (`staging` or `main`); it says which |
-| Only the new fixes | "explain only what I have not committed" | Uncommitted edits against the last commit |
-| Back to an old PR | "explain my changes since main" | Everything on the branch as it stands now |
-
-Limits: an already-merged PR has nothing left to compare (give a base by hand, e.g. the commit before the merge); after a squash merge, the old branch looks different from the base, so give an explicit base.
+It **always says what it compared** (for example "`staging` against `main`: 5 commits, plus 3 files not committed yet"), keeps committed and uncommitted work apart, and for a PR it checks that your checkout really is that PR before it starts. Details, examples and limits are in [`USAGE.md`](USAGE.md).
 
 ## Requirements
 
@@ -101,14 +84,9 @@ repo-map -> /Users/you/Documents/repo-map-skill/repo-map
 
 ## Use
 
-In the agent chat, inside the repo you want to understand:
+Open the agent inside the repo you want to understand and type, for example, `/repo-map map this repo`, `/repo-map explain my changes` or `/repo-map explain PR #44`. Then open the page it names in your browser.
 
-- "Map this repo" / "Help me understand this codebase" → full map
-- "Update the repo map" (when `.repo-map/` already exists) → maps only what changed since the last mapped commit
-- "Explain my changes" → the change page described above
-- Just `/repo-map` with nothing else → the agent asks which of these you want
-
-Then open `.repo-map/index.html` in a browser. Consider adding `.repo-map/` to that repo's `.gitignore`; the skill asks before doing it.
+What to type, what you get, the PR rules and troubleshooting are all in **[`USAGE.md`](USAGE.md)**.
 
 ## This repository
 
@@ -118,6 +96,7 @@ repo-map/              the skill (the only part to install)
   scripts/             survey.py (facts), render.py (validate + build the page), readers and checks
   assets/              template.html (the page), conventions.json (framework knowledge as data)
   references/          map schema, writing guide, ecosystem notes (read by the agent on demand)
+USAGE.md              how to run it: what to type, what you get, troubleshooting
 AGENTS.md              how to work on the skill (start here if you are an agent)
 CHANGELOG.md           what each round improved
 docs/CONSTITUTION.md   the rules that do not change
