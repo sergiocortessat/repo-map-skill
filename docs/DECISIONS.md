@@ -111,3 +111,8 @@ Why repo-map is built the way it is. Each entry has the decision, why it was mad
 
 ## A change page claims tests only from what was run
 - **Why:** In a real run the agent wrote that the PR said its tests pass, taking a rule from `AGENTS.md` as a result. The page now shows GitHub's checks with their source and "the tests were not run for this page", and `SKILL.md` forbids claiming results from checklists, rules or "how to test" text.
+
+## Quiz answers are shuffled by the renderer, not placed by the agent
+- **Why:** Across a real map every correct answer sat at option 2 or 3 of 4: the model writing the quiz has a middle-position bias, and the schema example (`"answer": 1`) reinforced it. Instructions to "vary the position" are weak against that bias; a shuffle removes it whatever the writer did.
+- **Choice:** The shuffle runs in `render.py`, after validation, seeded by each question's text: the same page on every re-render, and re-rendering fixes maps that already exist. `map.json` keeps the written order; only the page differs.
+- **Cost:** The options order on the page no longer matches `map.json`, which can surprise someone reading the raw JSON. The answer index and the options are remapped together, so the page stays correct.
