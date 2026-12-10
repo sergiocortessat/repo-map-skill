@@ -100,7 +100,8 @@ Any object may carry `"guess": true` → shown with a "guess" badge. Use it for 
      "task": "What to do.", "hint": "Where to look.", "answer": "What should happen / solution sketch.",
      "refs": ["templates/criteria.example.yaml:1"]}
   ],
-  "quiz": [                          // (req) 8–10
+  "quiz": [                          // (req) 8–10; the renderer shuffles the options
+                                     // when building the page, so write them in any order
     {"q": "Which node runs right after dedupe?", "options": ["score", "card_filter", "write"],
      "answer": 1, "explain": "Why, with ref.", "refs": ["src/x/graph.py:225"]}
   ],

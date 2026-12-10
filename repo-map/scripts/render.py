@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import json
 import linecache
+import random
 import re
 import subprocess
 import sys
@@ -235,6 +236,26 @@ def structural_change(data: dict, chk: Checker, survey_path: Path) -> None:
                 chk.warnings.append(f"lead not addressed in double_check: [{l['kind']}] {l['text'][:90]}")
 
 
+def shuffle_quiz_options(data: dict) -> None:
+    """Re-place each quiz answer for the page.
+
+    Models put the correct option in the middle of a list far more often than chance
+    (a real map had 10/10 answers at option 2 or 3 of 4), and a reader learns to pick
+    by position instead of understanding. Shuffle each question's options, seeded by
+    the question text so the page is the same on every re-render; map.json keeps the
+    order the agent wrote, and the answer index moves with its option.
+    """
+    for q in data.get("quiz") or []:
+        opts = q.get("options") or []
+        ans = q.get("answer")
+        if len(opts) < 2 or not isinstance(ans, int):
+            continue
+        order = list(range(len(opts)))
+        random.Random(f"quiz:{q.get('q', '')}").shuffle(order)
+        q["options"] = [opts[i] for i in order]
+        q["answer"] = order.index(ans)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("root", nargs="?", default=".")
@@ -280,6 +301,8 @@ def main() -> int:
         for e in chk.errors:
             print(f"  - {e}", file=sys.stderr)
         return 1
+
+    shuffle_quiz_options(data)
 
     payload = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
     html = TEMPLATE.read_text(encoding="utf-8")
