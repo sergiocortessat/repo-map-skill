@@ -117,6 +117,7 @@ Each exercise has a hint that points to a file and an answer that lets the reade
 - Ask about understanding, not trivia. Good questions: "Why does the service receive the repository instead of creating it?" and "Which middleware runs before the handler?" A bad question: "On what line is X?"
 - Write 3–4 options. The wrong options should be plausible mistakes.
 - `explain` says why the right answer is right and points to a ref.
+- Don't try to place the correct answer in a position: the renderer shuffles the options when it builds the page. Write them in whatever order reads naturally.
 
 ## Reading order
 

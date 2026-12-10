@@ -72,6 +72,7 @@ Then write a `change.json` for one scenario and run `render.py <repo> --change`:
 - `render.py` on an existing map: `ok: N refs checked`, 0 errors. Warnings about thin stops should be few (a full map averages about 4 bullets and 2 functions per stop).
 - A ref written as a bare file name fails with a "did you mean <full path>?" hint when exactly one file has that name.
 - An `other_flows` entry without `title` or `ref` fails.
+- Quiz answers are shuffled on the page: render a real map whose answers all sit at option 2 or 3, and the page spreads them across positions (0 and 3 appear); rendering again produces the identical page; the answer still marks the same option text; `map.json` is unchanged.
 
 ## Map quality (by reading)
 

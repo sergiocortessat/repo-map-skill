@@ -2,6 +2,13 @@
 
 What each round of work changed, newest first. The skill was built and refined in one long working session with an AI agent, and each round was tested on real repositories (see [`docs/TESTING.md`](docs/TESTING.md)).
 
+## 0.9 — 2026-12-10 · Quiz answers are shuffled on the page
+
+The owner noticed that in every Learn quiz the correct answer was option 2 or 3, never 1 or 4 (a real map had 10/10 answers at index 1 or 2 of 4). No code places answers: the model writing the map does, and models put the correct option in the middle of a list far more often than chance. A reader learns to pick by position instead of understanding.
+
+- `render.py` now shuffles each question's options when building the page, seeded by the question text, so the page is identical on every re-render. The answer index moves with its option. Rendering an existing map again fixes it; `map.json` keeps the order the agent wrote.
+- `map-schema.md` and the writing guide say: don't try to place the correct answer; write options in whatever order reads naturally.
+
 ## 0.8 — 2026-12-09 · Explain a PR by its number
 
 Found by using 0.7 on a real open PR. The agent worked out "PR #44" on its own, and a review of what it did showed four gaps: it never checked that the checkout was the PR, it copied the base from the script, it cut script output with `head` and never read one slice, and it wrote "the PR says the five commands pass" when the PR listed four unticked commands and the five came from `AGENTS.md`.
