@@ -32,7 +32,7 @@ It **always says what it compared** (for example "`staging` against `main`: 5 co
 
 ## Requirements
 
-- **Required:** Python 3.11+ (standard library only), or [`uv`](https://docs.astral.sh/uv/), which can fetch Python 3.12 on its own.
+- **Required:** Python 3.11+ (standard library only), or [`uv`](https://docs.astral.sh/uv/), which can fetch Python 3.12 on its own. To get uv: `brew install uv` (macOS), `curl -LsSf https://astral.sh/uv/install.sh | sh` (Linux), `winget install --id=astral.sh.uv -e` (Windows).
 - **Optional:** [Universal Ctags](https://ctags.io/) gives better definitions for languages without a built-in reader (built in: Python, JavaScript/TypeScript, SQL, Prisma).
 - **Optional:** a documentation tool such as the Context7 MCP, so library facts come from current docs.
 
@@ -40,47 +40,40 @@ The skill never installs anything. If an optional tool is missing, it continues 
 
 ## Install
 
-The skill is the [`repo-map/`](repo-map/) folder. Nothing else in this repo needs to be installed.
-
-**On your own machine (recommended): a symlink.** One real copy (this repo), and a shortcut where the agent looks for skills:
-
-```bash
-ln -s /path/to/repo-map-skill/repo-map ~/.claude/skills/repo-map
-```
-
-- Claude Code reads `~/.claude/skills/`.
-- Cursor reads its own folders (`~/.cursor/skills/`, `~/.agents/skills/`) and also `~/.claude/skills/`, so the same link serves both. If your Cursor does not show the skill, add a second link: `ln -s /path/to/repo-map-skill/repo-map ~/.cursor/skills/repo-map`.
-- Changes you make in this repo are live at once. To uninstall, delete the link (`rm ~/.claude/skills/repo-map`); the repo is untouched.
-
-Step by step on a Mac or Linux machine, in Terminal:
+The skill is the [`repo-map/`](repo-map/) folder. Clone this repo once (on Windows PowerShell, use `"$HOME\Documents\repo-map-skill"` as the folder):
 
 ```bash
 git clone https://github.com/sergiocortessat/repo-map-skill.git ~/Documents/repo-map-skill
 ```
 
-```bash
-mkdir -p ~/.claude/skills
-```
+Put the folder where your agent looks for skills:
+
+| Folder | Who reads it |
+|---|---|
+| `~/.agents/skills/` (or `.agents/skills/` inside a repo) | Codex, Copilot, Cursor, OpenCode |
+| `~/.claude/skills/` | Claude Code (Cursor and OpenCode also read it) |
+
+**Mac and Linux: a symlink.** Updates on its own after `git pull`:
 
 ```bash
+mkdir -p ~/.agents/skills ~/.claude/skills
+ln -s ~/Documents/repo-map-skill/repo-map ~/.agents/skills/repo-map
 ln -s ~/Documents/repo-map-skill/repo-map ~/.claude/skills/repo-map
 ```
 
-Check it. A symlink shows an arrow to its target:
+Nothing may exist at the link path yet. To uninstall, delete the links. Use `ln -s`, not Finder's "Make Alias" — agents cannot follow an alias.
 
-```bash
-ls -l ~/.claude/skills/
+**Windows: a copy** (symbolic links there need Developer Mode). In PowerShell:
+
+```powershell
+New-Item -ItemType Directory -Force "$HOME\.agents\skills", "$HOME\.claude\skills" | Out-Null
+Copy-Item -Recurse "$HOME\Documents\repo-map-skill\repo-map" "$HOME\.agents\skills\repo-map"
+Copy-Item -Recurse "$HOME\Documents\repo-map-skill\repo-map" "$HOME\.claude\skills\repo-map"
 ```
 
-```
-repo-map -> /Users/you/Documents/repo-map-skill/repo-map
-```
+To update after `git pull`, delete the copied folders first — copying over an existing `repo-map` folder puts the new one inside the old.
 
-- `ln -s <real folder> <link>`: the first path is the real folder, the second is where the shortcut goes. Nothing may exist at the second path yet, or `ln` fails or puts the link inside that folder.
-- Remove the link with `rm ~/.claude/skills/repo-map`, without a trailing `/` (`rm -r` with a slash could go through the link and delete the real files).
-- Use `ln -s`, not Finder's "Make Alias". An alias only works in Finder, and agents and Terminal cannot follow it.
-
-**Anywhere else (another machine, a single project, sharing): copy the folder.** For example, copy it to `~/.claude/skills/repo-map/`, `.cursor/skills/repo-map/` inside a project, or `.agents/skills/repo-map/`. The skill works out which folder it was loaded from, so any of these places works.
+Check it: type `/repo-map` in any repo; it should ask one question.
 
 ## Use
 

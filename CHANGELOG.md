@@ -2,6 +2,12 @@
 
 What each round of work changed, newest first. The skill was built and refined in one long working session with an AI agent, and each round was tested on real repositories (see [`docs/TESTING.md`](docs/TESTING.md)).
 
+## 0.10 — 2026-12-10 · Install for every system
+
+The install section assumed a Mac. Now, kept short: one table of where agents look for skills (`~/.agents/skills/`: Codex, Copilot, Cursor, OpenCode; `~/.claude/skills/`: Claude Code, which Cursor and OpenCode also read), a symlink on Mac and Linux, a copy on Windows, and the `uv` install command per system.
+
+- Not verified on a real Windows machine: the PowerShell steps follow the documented behavior; there was no Windows box to try them on.
+
 ## 0.9 — 2026-12-10 · Quiz answers are shuffled on the page
 
 The owner noticed that in every Learn quiz the correct answer was option 2 or 3, never 1 or 4 (a real map had 10/10 answers at index 1 or 2 of 4). No code places answers: the model writing the map does, and models put the correct option in the middle of a list far more often than chance. A reader learns to pick by position instead of understanding.
