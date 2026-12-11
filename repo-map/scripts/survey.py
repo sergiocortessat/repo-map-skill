@@ -31,6 +31,7 @@ from pathlib import Path, PurePosixPath
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import checks  # noqa: E402
+import graph  # noqa: E402
 import lang_ctags  # noqa: E402
 import lang_js  # noqa: E402
 import lang_python  # noqa: E402
@@ -491,6 +492,7 @@ def survey(root: Path) -> dict:
         rec["uses"] = sorted(uses.get(rel, ()))
         rec["used_by"] = sorted(used_by.get(rel, ()))
     most_imported = Counter({k: len(v) for k, v in used_by.items()}).most_common(15)
+    centrality = graph.top_central(uses, used_by)
     wiring = sorted(((rel, len(rec["uses"])) for rel, rec in index.items()
                      if not rec.get("barrel") and rel not in tests and len(rec["uses"]) >= 3),
                     key=lambda x: -x[1])[:6]
@@ -625,6 +627,7 @@ def survey(root: Path) -> dict:
         "schema": schema,
         "tests": {"count": len(tests), "files": tests[:60]},
         "most_imported": most_imported,
+        "centrality": centrality,
         "external_imports": external.most_common(40),
         "unresolved_imports": missing[:40],
         "index": index,
@@ -669,8 +672,10 @@ def query(path: Path, args: list[str]) -> int:
                           for r in data.get("routes", []) if isinstance(r.get("auth"), dict) and r["auth"].get("status") == "guarded"]})
     elif kind == "entries":
         dump({"entry_points": data.get("entry_points", []), "wiring_candidates": data.get("wiring_candidates", [])})
+    elif kind == "centrality":
+        dump(data.get("centrality") or {"error": "no file graph: no readable imports were found"})
     else:
-        print("usage: --query keys | file <path> | imports <path> | callers <name> | routes | areas | entries | conventions"
+        print("usage: --query keys | file <path> | imports <path> | callers <name> | routes | areas | entries | centrality | conventions"
               " | schema [table] | checks",
               file=sys.stderr)
         return 2

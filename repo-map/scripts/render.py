@@ -20,6 +20,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import graph  # noqa: E402
+
 TEMPLATE = Path(__file__).resolve().parent.parent / "assets" / "template.html"
 REF_RE = re.compile(r"^(?P<path>[^:]+?)(?::(?P<start>\d+)(?:-(?P<end>\d+))?)?$")
 # file:line inside prose; only known source/doc extensions, so "api.example.com:443" is not a ref
@@ -236,6 +239,28 @@ def structural_change(data: dict, chk: Checker, survey_path: Path) -> None:
                 chk.warnings.append(f"lead not addressed in double_check: [{l['kind']}] {l['text'][:90]}")
 
 
+SECRET_PATTERNS = [
+    (r"sk-[A-Za-z0-9_-]{20,}", "an OpenAI-style API key"),
+    (r"ghp_[A-Za-z0-9]{30,}", "a GitHub token"),
+    (r"github_pat_[A-Za-z0-9_]{20,}", "a GitHub fine-grained token"),
+    (r"AKIA[0-9A-Z]{16}", "an AWS access key id"),
+    (r"-----BEGIN [A-Z ]*PRIVATE KEY-----", "a private key block"),
+    (r"xox[baprs]-[A-Za-z0-9-]{10,}", "a Slack token"),
+    (r"AIza[0-9A-Za-z_-]{35}", "a Google API key"),
+]
+
+
+def secret_warnings(text: str) -> list[str]:
+    """Obvious secret patterns in the map's text (the idea comes from Repomix's security check).
+
+    A warning, not an error: documentation may legitimately mention a pattern
+    shape. The agent must look and either remove the secret or make the warning
+    clearly safe (e.g. a redacted example), never ignore it.
+    """
+    return [f"possible secret in the map ({why}); remove or redact it - secrets never go into a map"
+            for pat, why in SECRET_PATTERNS if re.search(pat, text)]
+
+
 def shuffle_quiz_options(data: dict) -> None:
     """Re-place each quiz answer for the page.
 
@@ -256,6 +281,31 @@ def shuffle_quiz_options(data: dict) -> None:
         q["answer"] = order.index(ans)
 
 
+def write_layers_mmd(out_dir: Path, data: dict) -> Path | None:
+    """The layer diagram as Mermaid text. We generate text only; nothing here renders it."""
+    layers = data.get("layers") or []
+    edges = data.get("layer_edges") or []
+    if not layers or not edges:
+        return None
+    counts: dict[str, int] = {}
+    for f in data.get("files") or []:
+        if f.get("layer"):
+            counts[f["layer"]] = counts.get(f["layer"], 0) + 1
+    nid = lambda x: re.sub(r"\W", "", x) or "L"  # noqa: E731
+    esc = lambda x: str(x).replace('"', "#quot;")  # noqa: E731
+    lines = ["flowchart TD"]
+    for l in layers:
+        t = esc(f"{l.get('name', l['id'])} · {counts.get(l['id'], 0)} files")
+        n = nid(l["id"])
+        shape = f'{n}([("{t}")])' if l.get("kind") == "entry" else f'{n}[("{t}")]' if l.get("kind") == "data" else f'{n}["{t}"]'
+        lines.append(f"    {shape}")
+    for e in edges:
+        lines.append(f'    {nid(e["from"])} -->|"{e["count"]}"| {nid(e["to"])}')
+    p = out_dir / "layers.mmd"
+    p.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return p
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("root", nargs="?", default=".")
@@ -269,7 +319,8 @@ def main() -> int:
     out = Path(ns.out) if ns.out else map_path.parent / ("change.html" if ns.change else "index.html")
 
     try:
-        data = json.loads(map_path.read_text(encoding="utf-8"))
+        raw = map_path.read_text(encoding="utf-8")
+        data = json.loads(raw)
     except FileNotFoundError:
         print(f"map not found: {map_path}", file=sys.stderr)
         return 1
@@ -280,14 +331,19 @@ def main() -> int:
     survey = map_path.parent / "survey.json"
     if survey.exists() and not ns.change:
         sv = json.loads(survey.read_text())
-        graph = sv.get("index") or sv.get("python", {}).get("file_graph", {})
+        file_graph = sv.get("index") or sv.get("python", {}).get("file_graph", {})
         for f in data.get("files") or []:
-            g = graph.get(f.get("path"), {})
+            g = file_graph.get(f.get("path"), {})
             for key in ("uses", "used_by"):
                 if key not in f and g.get(key):
                     f[key] = g[key]
+        # layer-to-layer edges: a computed fact, not something the agent writes
+        known = {l.get("id") for l in data.get("layers") or []}
+        layer_of = {f["path"]: f["layer"] for f in data.get("files") or [] if f.get("layer") in known}
+        data["layer_edges"] = graph.layer_edges(layer_of, {p: g.get("uses", ()) for p, g in file_graph.items()}) if layer_of else []
 
     chk = Checker(root)
+    chk.warnings.extend(secret_warnings(raw))
     if ns.change:
         structural_change(data, chk, map_path.parent / "change-survey.json")
     else:
@@ -310,6 +366,9 @@ def main() -> int:
     html = html.replace("__TITLE__", title).replace("__MAP_DATA__", payload)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(html, encoding="utf-8")
+    mmd = write_layers_mmd(out.parent, data)
+    if mmd:
+        print(f"mermaid: {mmd} (the same layer diagram as text; GitHub renders it when pasted)")
     guesses = json.dumps(data).count('"guess": true')
     print(f"ok: {chk.refs_checked} refs checked, {guesses} marked as guess → {out}")
     return 0

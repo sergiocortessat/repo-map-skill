@@ -91,6 +91,7 @@ uv run --no-project --python 3.12 python <skill-dir>/scripts/survey.py <repo-roo
 uv run --no-project --python 3.12 python <skill-dir>/scripts/survey.py <repo-root> --query callers <name>  # name-matched places that use a function
 uv run --no-project --python 3.12 python <skill-dir>/scripts/survey.py <repo-root> --query routes          # route table and router mounts
 uv run --no-project --python 3.12 python <skill-dir>/scripts/survey.py <repo-root> --query entries         # entry points and wiring candidates
+uv run --no-project --python 3.12 python <skill-dir>/scripts/survey.py <repo-root> --query centrality      # the most referenced files (PageRank): use it to pick reading order and flows
 uv run --no-project --python 3.12 python <skill-dir>/scripts/survey.py <repo-root> --query areas           # areas with scripts and dependencies (with versions)
 uv run --no-project --python 3.12 python <skill-dir>/scripts/survey.py <repo-root> --query conventions     # framework/convention hits
 uv run --no-project --python 3.12 python <skill-dir>/scripts/survey.py <repo-root> --query schema          # tables: columns, unique, RLS, policies (add a table name for full detail)
@@ -137,9 +138,12 @@ Order: meta and overview → **flows** → files and contracts → glossary → 
 
 Before rendering, self-check every stop: read it as the junior reader. Could they explain this step back without opening the code? Is every term either plain or in the glossary? If not, add a bullet or an example.
 
+
+Layers may carry an optional one-word `"kind"` (entry | logic | data | infra | test); the page shows it as the band's icon. The layer diagram and its arrows are **computed by the renderer from the survey graph** — never write edges, counts or the diagram by hand. Give every important file its layer so the arrows are complete.
+
 ### 6. Render and show
 
-Run `render.py` (command above). It validates the JSON and every `ref`, then writes `.repo-map/index.html` (single file, no network). On errors, fix `map.json` and render again; never weaken a ref to make it pass. It also warns about thin stops and long bullets: fix those too unless the step really has nothing more to say. Files' `uses` / `used_by` are filled from the survey when you leave them out.
+Run `render.py` (command above). It validates the JSON and every `ref`, then writes `.repo-map/index.html` (single file, no network). On errors, fix `map.json` and render again; never weaken a ref to make it pass. It also warns about thin stops and long bullets: fix those too unless the step really has nothing more to say. A warning about a possible secret means what it says: remove or redact the value (or make the example clearly fake), never ignore it. It writes `layers.mmd` (the layer diagram as Mermaid text) next to the page; nothing needs to be done with it. Files' `uses` / `used_by` are filled from the survey when you leave them out.
 
 Then:
 - Serve and open it: `python3 -m http.server <port> -d <repo>/.repo-map` (background), then open `http://localhost:<port>/` in the browser pane if available; otherwise give the file path. Stop the server afterwards.

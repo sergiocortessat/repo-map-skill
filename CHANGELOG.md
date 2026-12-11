@@ -2,6 +2,17 @@
 
 What each round of work changed, newest first. The skill was built and refined in one long working session with an AI agent, and each round was tested on real repositories (see [`docs/TESTING.md`](docs/TESTING.md)).
 
+## 0.11 — 2026-12-11 · The layer diagram, computed
+
+A reader asked for "un esquema de capas para ver visualmente cómo se conectan las capas entre ellas". The map already judged layers and the survey already had the file graph, so the connections are computed facts, not prose.
+
+- New `scripts/graph.py` (the facts layer): PageRank over the `uses` graph (the idea comes from Aider's repo map; an independent ~30-line stdlib implementation) and layer-to-layer edges aggregated from resolved imports. `render.py` only calls it, so the same facts can serve any other consumer of the survey.
+- The page draws the diagram in Overview, right after the big picture and above the layers table (the spot the owner chose after seeing it live): stacked bands in the map's layer order, an icon per optional one-word layer `kind` (entry | logic | data | infra | test), arrows labelled with how many files of one layer use files of the other (hover for the files behind a count, click a band for its files), a note that ctags-only languages may undercount, and each traced flow's numbered path across the layers below it.
+- `render.py` writes `layers.mmd` next to the page: the same diagram as Mermaid text. We generate text only; GitHub renders it when pasted. The page stays a single file with no network.
+- `survey.py --query centrality`: the most referenced files, to pick reading order and flows.
+- `render.py` warns on obvious secret patterns in the map (the idea comes from Repomix's security check). A warning must be fixed, never ignored.
+- Verified: a synthetic repo's edges match a hand count exactly (entry→logic 2, data→logic 1, entry→data 1, logic→data 1); a real 3d-portfolio edge (sections→config = 7) matches an independent grep; the real map renders with 267 refs checked; the page script runs clean through a DOM stand-in (8 bands, 10 arrows, flows overlay). The owner reviewed it by eye in a real browser, which fixed two things: band clicks did nothing (SVG handlers must be assigned as properties, not attributes, or the browser never fires them) and the arrows were cut by the card (all edges fell on one side and the last curve left the viewBox; arrows now fit whatever the edge count). Still not verified: the hover tooltips and the click-through to Files by eye.
+
 ## 0.10 — 2026-12-10 · Install for every system
 
 The install section assumed a Mac. Now, kept short: one table of where agents look for skills (`~/.agents/skills/`: Codex, Copilot, Cursor, OpenCode; `~/.claude/skills/`: Claude Code, which Cursor and OpenCode also read), a symlink on Mac and Linux, a copy on Windows, and the `uv` install command per system.
