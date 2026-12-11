@@ -37,7 +37,9 @@ Any object may carry `"guess": true` → shown with a "guess" badge. Use it for 
                                      // "entry" (CLI/main/notebooks), "root" (composition root),
                                      // "config" (templates, settings), "scripts" (shell/dev tools)
     {"id": "domain", "name": "Domain", "role": "Pure business rules; imports nothing else.",
-     "may_import": ["shared"]}
+     "may_import": ["shared"], "kind": "logic"},   // kind (opt): entry | logic | data | infra | test → the band's icon
+                                                 // the layer diagram's arrows are computed from the survey graph;
+                                                 // never write edges, counts or the diagram by hand
   ],
   "files": [                         // (req) the files that matter; skip trivial __init__/config
     {"path": "src/x/scoring.py", "layer": "domain",

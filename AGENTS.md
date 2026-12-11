@@ -51,7 +51,7 @@ uv run --no-project --python 3.12 python repo-map/scripts/changes.py <repo> --qu
 uv run --no-project --python 3.12 python repo-map/scripts/render.py <repo> --change
 ```
 
-`--query` takes: `keys`, `file <path>`, `imports <path>`, `callers <name>`, `routes`, `entries`, `areas`, `conventions`, `schema [table]`, `checks`.
+`--query` takes: `keys`, `file <path>`, `imports <path>`, `callers <name>`, `routes`, `entries`, `centrality`, `areas`, `conventions`, `schema [table]`, `checks`.
 
 Check the page's JavaScript after editing the template:
 

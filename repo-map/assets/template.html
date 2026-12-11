@@ -79,6 +79,9 @@ ul.bul,.stopcard ul{margin:0;padding-left:18px}ul.bul li,.stopcard li{margin:.3e
 .layer{border-radius:10px;padding:10px;border:1px solid var(--line);background:var(--panel)}
 .layer h4{margin:0 0 2px;font-size:14px}
 .layer p{margin:0 0 8px;font-size:12px;color:var(--muted)}
+.dg{width:100%;height:auto;display:block;margin:4px 0}
+.dg .dgm-edge{cursor:help}
+.dg text{user-select:none}
 .chip{display:block;width:100%;text-align:left;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px;padding:5px 8px;margin:4px 0;font:12px var(--mono);cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chip.on{outline:2px solid var(--accent)}
 .chip.hide{display:none}
@@ -160,10 +163,66 @@ if (!CHANGE) add('overview', 'Overview', s => {
   s.append($('h2', {}, 'What it does'), card(o, P(o.what_it_does), guess(o)));
   if (o.how_to_run?.length) s.append($('h3', {}, 'How you run it'), $('pre', {}, o.how_to_run.map(x => typeof x === 'object' ? (x.cmd || '') + (x.guess ? '   # guess: not seen in docs or scripts' : '') + (x.note ? '   # ' + x.note : '') : x).join('\n')));
   if (o.big_picture) s.append($('h3', {}, 'The big picture'), card(null, P(o.big_picture)));
+    if (M.layer_edges?.length) {
+      const KICON = { entry: '⚡ ', logic: '⚙️ ', data: '🗄️ ', infra: '🔌 ', test: '🧪 ' };
+      const lname = id => (M.layers.find(l => l.id === id) || {}).name || id;
+      const W = 760, bw = 260, bx = (W - bw) / 2, bh = 40, gap = 34;
+      const n = M.layers.length, H = n * bh + (n - 1) * gap;
+      const yOf = i => i * (bh + gap), idxOf = id => M.layers.findIndex(l => l.id === id);
+      const counts = {}; M.files.forEach(f => { if (f.layer) counts[f.layer] = (counts[f.layer] || 0) + 1; });
+      const NS = 'http://www.w3.org/2000/svg';
+      const sv = (tag, attrs, ...kids) => { const e = document.createElementNS(NS, tag);
+        for (const k in attrs || {}) { if (k.startsWith('on')) e[k] = attrs[k]; else e.setAttribute(k, attrs[k]); }  // handlers must be properties, or a real browser never fires them
+        kids.forEach(k => k != null && e.append(k)); return e; };
+      const svg = sv('svg', {class: 'dg', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Layer diagram'});
+      svg.append(sv('defs', null, sv('marker', {id: 'dga', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse'},
+        sv('path', {d: 'M0 0 L10 5 L0 10 z', fill: 'var(--muted)'}))));
+      M.layers.forEach((l, i) => {
+        const c = PALETTE[i % PALETTE.length];
+        svg.append(sv('g', {class: 'dgm-band', style: 'cursor:pointer',
+            onclick: () => { open('files'); const el = document.getElementById('flayer-' + l.id); if (el) el.scrollIntoView({behavior: 'smooth', block: 'nearest'}); }},
+          sv('title', null, l.role || l.name),
+          sv('rect', {x: bx, y: yOf(i), width: bw, height: bh, rx: 9, fill: 'var(--panel)', stroke: c, 'stroke-width': 1.6}),
+          sv('text', {x: bx + 12, y: yOf(i) + bh / 2 + 4, fill: c, style: 'font:600 13px var(--sans)'}, (KICON[l.kind] || '') + l.name),
+          sv('text', {x: bx + bw - 10, y: yOf(i) + bh / 2 + 4, 'text-anchor': 'end', fill: 'var(--muted)', style: 'font:11px var(--sans)'}, (counts[l.id] || 0) + ' files')));
+      });
+      const etitle = e => lname(e.from) + ' → ' + lname(e.to) + ': ' + e.count + ' file' + (e.count !== 1 ? 's' : '') + ' of ' + lname(e.from) + ' use' + (e.count !== 1 ? '' : 's') + ' ' + lname(e.to) + ((e.examples || []).length ? '\n' + e.examples.join('\n') : '');
+      const rights = [], lefts = [];
+      M.layer_edges.forEach(e => { const a = idxOf(e.from), b = idxOf(e.to); if (a < 0 || b < 0) return; (a < b ? rights : lefts).push({e, a, b}); });
+      // arrows fitted to the space each side has: never wider than the viewBox, whatever the edge count
+      const spread = (list, dir) => list.forEach(({e, a, b}, k) => {
+        const x = dir > 0 ? bx + bw : bx, y1 = yOf(a) + bh / 2, y2 = yOf(b) + bh / 2;
+        const off = 54 + k * (list.length > 1 ? Math.min(22, Math.max(6, (bx - 84) / (list.length - 1))) : 0);
+        const cx = x + dir * off;
+        svg.append(sv('g', {class: 'dgm-edge'}, sv('title', null, etitle(e)),
+          sv('path', {d: `M ${x} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${x} ${y2}`, fill: 'none', stroke: 'var(--muted)', 'stroke-width': 1.4, 'marker-end': 'url(#dga)'}),
+          sv('text', {x: cx + dir * 6, y: (y1 + y2) / 2 + 4, 'text-anchor': dir > 0 ? 'start' : 'end', fill: 'var(--muted)', style: 'font:11px var(--sans)'}, String(e.count))));
+      });
+      spread(rights, 1);
+      spread(lefts, -1);
+      s.append($('h3', {}, 'How the layers connect'), card(null, svg,
+        $('p', {class: 'muted'}, 'Arrows are computed from resolved imports (the survey graph), not written by hand: the number is how many files of one layer use files of the other. Hover an arrow for the files behind it, click a band for its files. Languages read only by ctags may show fewer arrows than there are.')));
+      if (has('flows')) {
+        const rows = [];
+        M.flows.forEach((fl, fi) => {
+          const stops = (fl.stops || []).filter(st => st.layer).slice(0, 12);
+          if (stops.length < 2) return;
+          const seq = [];
+          stops.forEach((st, k) => {
+            const c = layerColor(st.layer) || 'var(--accent)';
+            if (k) seq.push($('span', {class: 'muted'}, ' → '));
+            seq.push($('span', {style: 'display:inline-block;min-width:20px;height:20px;border-radius:50%;background:' + c + ';color:#fff;text-align:center;line-height:20px;font:600 11px var(--sans);margin:0 3px'}, String(k + 1)), $('span', {class: 'muted'}, lname(st.layer)));
+          });
+          rows.push($('div', {style: 'margin-top:6px'}, $('button', {class: 'pill', onclick: () => open('flows')}, fl.title || 'Flow ' + (fi + 1)), ' ', ...seq));
+        });
+        if (rows.length) s.append($('h3', {}, 'How the flows cross the layers'), card(null, ...rows));
+      }
+    }
   if (has('layers')) { s.append($('h3', {}, 'Layers')); const t = $('table', {}, $('tr', {}, $('th', {}, 'Layer'), $('th', {}, 'Role'), $('th', {}, 'May import')));
     M.layers.forEach((l, i) => t.append($('tr', {}, $('td', {}, $('b', {style: 'color:' + PALETTE[i % PALETTE.length]}, l.name)), $('td', {}, prose(l.role), guess(l)), $('td', {}, $('code', {}, (l.may_import || []).join(', ') || '—')))));
     s.append(t); }
 });
+
 
 // ---------- flows
 if (has('flows')) add('flows', 'Flows', s => {
@@ -228,7 +287,7 @@ if (has('files')) add('files', 'Files', s => {
     detail.replaceChildren(card(fi, ...kids)); detail.scrollIntoView({behavior: 'smooth', block: 'nearest'}); };
   [...groups.values()].forEach(({layer, files}) => { if (!files.length) return; const idx = layerIds.indexOf(layer.id);
     const col = PALETTE[(idx < 0 ? 6 : idx) % PALETTE.length];
-    box.append($('div', {class: 'layer', style: `border-top:4px solid ${col}`}, $('h4', {style: 'color:' + col}, layer.name), $('p', {}, layer.role || ''),
+    box.append($('div', {class: 'layer', id: 'flayer-' + layer.id, style: `border-top:4px solid ${col}`}, $('h4', {style: 'color:' + col}, layer.name), $('p', {}, layer.role || ''),
       ...files.map(fi => { const c = $('button', {class: 'chip', title: fi.path, 'data-path': fi.path, 'data-text': (fi.path + ' ' + fi.job + ' ' + (fi.functions || []).map(x => x.name).join(' ')).toLowerCase(), onclick: () => show(fi, c)}, fi.path.split('/').pop()); chips.push(c); return c; }))); });
   const search = $('input', {class: 'search', placeholder: 'Search files, jobs, functions…', oninput: e => { const q = e.target.value.toLowerCase(); chips.forEach(c => c.classList.toggle('hide', q && !c.dataset.text.includes(q))); }});
   s.append($('h2', {}, 'Files by layer'), search, box, detail);

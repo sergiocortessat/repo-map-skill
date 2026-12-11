@@ -73,6 +73,9 @@ Then write a `change.json` for one scenario and run `render.py <repo> --change`:
 - A ref written as a bare file name fails with a "did you mean <full path>?" hint when exactly one file has that name.
 - An `other_flows` entry without `title` or `ref` fails.
 - Quiz answers are shuffled on the page: render a real map whose answers all sit at option 2 or 3, and the page spreads them across positions (0 and 3 appear); rendering again produces the identical page; the answer still marks the same option text; `map.json` is unchanged.
+- The layer diagram: a synthetic repo with known cross-layer imports renders edges that match a hand count exactly (edge count = distinct source files); one edge of a real map matches an independent grep; the page shows one band per layer, arrows with counts, the flows' numbered paths, and `layers.mmd` is written with the same counts. Without `survey.json`, or without layers, there is no diagram and no error. Band clicks must be assigned as properties, not `setAttribute` (a browser never fires an attribute handler; a DOM stand-in that calls each handler catches it), and the widest arrow must stay inside the SVG viewBox (check the path x range).
+- `--query centrality` on the synthetic repo: the pure model ranks first and the entry points last; on a repo with no readable imports it reports the error slice.
+- A map containing `ghp_…` renders with a warning that names it; the clean map warns nothing (warnings, never errors: documentation may show a key's shape).
 
 ## Map quality (by reading)
 
