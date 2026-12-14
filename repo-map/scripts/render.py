@@ -295,7 +295,8 @@ def write_layers_mmd(out_dir: Path, data: dict) -> Path | None:
     esc = lambda x: str(x).replace('"', "#quot;")  # noqa: E731
     lines = ["flowchart TD"]
     for l in layers:
-        t = esc(f"{l.get('name', l['id'])} · {counts.get(l['id'], 0)} files")
+        n_files = counts.get(l['id'], 0)
+        t = esc(f"{l.get('name', l['id'])} · {n_files} file{'s' if n_files != 1 else ''}")
         n = nid(l["id"])
         shape = f'{n}([("{t}")])' if l.get("kind") == "entry" else f'{n}[("{t}")]' if l.get("kind") == "data" else f'{n}["{t}"]'
         lines.append(f"    {shape}")

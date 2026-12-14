@@ -184,7 +184,7 @@ if (!CHANGE) add('overview', 'Overview', s => {
           sv('title', null, l.role || l.name),
           sv('rect', {x: bx, y: yOf(i), width: bw, height: bh, rx: 9, fill: 'var(--panel)', stroke: c, 'stroke-width': 1.6}),
           sv('text', {x: bx + 12, y: yOf(i) + bh / 2 + 4, fill: c, style: 'font:600 13px var(--sans)'}, (KICON[l.kind] || '') + l.name),
-          sv('text', {x: bx + bw - 10, y: yOf(i) + bh / 2 + 4, 'text-anchor': 'end', fill: 'var(--muted)', style: 'font:11px var(--sans)'}, (counts[l.id] || 0) + ' files')));
+          sv('text', {x: bx + bw - 10, y: yOf(i) + bh / 2 + 4, 'text-anchor': 'end', fill: 'var(--muted)', style: 'font:11px var(--sans)'}, (counts[l.id] || 0) + ' file' + ((counts[l.id] || 0) === 1 ? '' : 's'))));
       });
       const etitle = e => lname(e.from) + ' → ' + lname(e.to) + ': ' + e.count + ' file' + (e.count !== 1 ? 's' : '') + ' of ' + lname(e.from) + ' use' + (e.count !== 1 ? '' : 's') + ' ' + lname(e.to) + ((e.examples || []).length ? '\n' + e.examples.join('\n') : '');
       const rights = [], lefts = [];

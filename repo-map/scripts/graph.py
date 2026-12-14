@@ -14,8 +14,11 @@ def pagerank(uses: dict, d: float = 0.85, rounds: int = 30) -> dict[str, float]:
     """PageRank over the file graph: a file is important when important files use it.
 
     `uses` maps file -> files it uses (set or list). Returns file -> score.
+    Self-edges are ignored: a file citing itself would otherwise feed its own
+    rank and float to the top of the list.
     """
-    norm = {a: {b for b in bs} for a, bs in (uses or {}).items() if bs}
+    norm = {a: {b for b in bs if b != a} for a, bs in (uses or {}).items()}
+    norm = {a: bs for a, bs in norm.items() if bs}
     nodes = set(norm) | {b for bs in norm.values() for b in bs}
     if not nodes:
         return {}
@@ -44,10 +47,8 @@ def layer_edges(layer_of: dict, uses: dict) -> list[dict]:
 
     `layer_of` maps file -> layer id (the map's judgement); `uses` is the
     survey's file graph. An edge counts the distinct files of layer A that use
-    files of layer B. Files without a layer and self-edges are left out, and so
-    are edges whose layer ids are not in `layer_ids` when it is given.
+    files of layer B. Files without a layer and self-edges are left out.
     """
-    layer_ids = set(layer_of.values())
     srcs: dict[tuple, set] = {}
     examples: dict[tuple, list[str]] = {}
     for a, bs in (uses or {}).items():
@@ -56,7 +57,7 @@ def layer_edges(layer_of: dict, uses: dict) -> list[dict]:
             continue
         for b in bs:
             lb = layer_of.get(b)
-            if not lb or lb == la or lb not in layer_ids or la not in layer_ids:
+            if not lb or lb == la:
                 continue
             k = (la, lb)
             srcs.setdefault(k, set()).add(a)
