@@ -2,6 +2,16 @@
 
 What each round of work changed, newest first. The skill was built and refined in one long working session with an AI agent, and each round was tested on real repositories (see [`docs/TESTING.md`](docs/TESTING.md)).
 
+## 0.12 — 2026-12-14 · Review details of the layer diagram
+
+Three small fixes from a review of PR #5. No behaviour change on real repos: verified that the edges are identical and that a real repo's file graph has no self-edges.
+
+- "1 files" in a band label and in `layers.mmd` reads "1 file".
+- `layer_edges` drops a dead condition (the layer ids always come from `layer_of`, so they are always in the set) and the docstring no longer mentions a parameter that does not exist.
+- `pagerank` ignores self-edges: a file citing itself fed its own rank and floated to the top of `--query centrality`. Only a theoretical case (a real repo has no self-imports), now covered by a test row.
+
+Verified by the owner in a real browser, on the real 3d-portfolio map: the "1 file" band label, the arrow tooltips (rest the cursor on a count) and the band click-through to Files — the two items PR #5 had left unverified by eye, now closed.
+
 ## 0.11 — 2026-12-11 · The layer diagram, computed
 
 A reader asked for "un esquema de capas para ver visualmente cómo se conectan las capas entre ellas". The map already judged layers and the survey already had the file graph, so the connections are computed facts, not prose.
